@@ -1,0 +1,333 @@
+//
+//  HomeScreen.swift
+//  Tracker
+//
+//  Created by Philip Zakharov on 17.05.2026.
+//
+
+import SwiftUI
+
+struct HomeScreen: View {
+    @Environment(NetworkingManager.self) private var networking
+    @Environment(SQLiteTrackingRepository.self) private var tracking
+    @Environment(CloudRestoreCoordinator.self) private var cloudRestoreCoordinator
+
+    @State private var selectedMovie: SelectedMovie?
+    @State private var selectedSeries: SelectedSeries?
+    @State private var isUpcomingDetailsPresented = false
+
+    private let imageURLBuilder = TMDBImageURLBuilder()
+
+    var body: some View {
+        let snapshot = tracking.homeSnapshot()
+
+        Group {
+            if cloudRestoreCoordinator.isRestoring {
+                VStack(spacing: 12) {
+                    ProgressView()
+                    Text("Syncing with iCloud…")
+                        .foregroundStyle(.secondary)
+                }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else if snapshot.isEmpty {
+                ContentUnavailableView(
+                    "No tracked titles",
+                    systemImage: "film.stack",
+                    description: Text("Follow movies and series from details to build your watchlist.")
+                )
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .safeAreaPadding()
+            } else {
+                ScrollView {
+                    LazyVStack(alignment: .leading, spacing: 32) {
+                        if !snapshot.upcomingMovies.isEmpty || !snapshot.upcomingSeries.isEmpty {
+                            HeaderView(
+                                title: "Upcoming",
+                                isChevronHidden: false,
+                                titleAction: {
+                                    isUpcomingDetailsPresented = true
+                                }
+                            ) {
+                                upcomingContent(snapshot)
+                            }
+                        }
+
+                        HeaderView(title: "Available") {
+                            availableContent(snapshot)
+                        }
+                    }
+                    .safeAreaPadding()
+                }
+            }
+        }
+
+        .navigationDestination(item: $selectedMovie) { movie in
+            MovieDetailsScreen(movieId: movie.id)
+        }
+        .navigationDestination(item: $selectedSeries) { series in
+            SeriesDetailsScreen(seriesId: series.id)
+        }
+        .navigationDestination(isPresented: $isUpcomingDetailsPresented) {
+            UpcomingDetailsScreen(snapshot: snapshot)
+        }
+        .task(id: cloudRestoreCoordinator.isRestoring) {
+            guard !cloudRestoreCoordinator.isRestoring else {
+                return
+            }
+
+            await TrackingRefreshService(
+                repository: tracking,
+                networking: networking
+            )
+            .refreshIfNeeded()
+        }
+    }
+}
+
+private extension HomeScreen {
+    @ViewBuilder
+    func upcomingContent(_ snapshot: HomeTrackingSnapshot) -> some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            LazyHStack {
+                ForEach(upcomingItems(snapshot)) { item in
+                    upcomingCard(item)
+                }
+            }
+        }
+        .scrollClipDisabled()
+    }
+
+    func upcomingItems(_ snapshot: HomeTrackingSnapshot) -> [UpcomingHomeItem] {
+        let movies = snapshot.upcomingMovies.map { movie in
+            UpcomingHomeItem(
+                id: movie.id.id,
+                title: movie.snapshot.title,
+                imageURL: imageURL(for: movie),
+                metadata: metadata(for: movie),
+                date: movie.snapshot.releaseDate,
+                mediaID: movie.id
+            )
+        }
+        let series = snapshot.upcomingSeries.map { series in
+            UpcomingHomeItem(
+                id: series.id.id,
+                title: series.title,
+                imageURL: imageURL(for: series),
+                metadata: upcomingMetadata(for: series),
+                date: series.nextAirDate,
+                mediaID: series.id
+            )
+        }
+
+        return (movies + series).sorted(by: isUpcomingItemOrderedChronologically)
+    }
+
+    func isUpcomingItemOrderedChronologically(_ lhs: UpcomingHomeItem, _ rhs: UpcomingHomeItem) -> Bool {
+        if lhs.date != rhs.date {
+            return (lhs.date ?? .distantFuture) < (rhs.date ?? .distantFuture)
+        }
+
+        return lhs.title < rhs.title
+    }
+
+    func upcomingCard(_ item: UpcomingHomeItem) -> some View {
+        UpcomingCard(
+            imageUrl: item.imageURL,
+            title: item.title,
+            metadata: item.metadata,
+            badge: badge(for: item.date)
+        ) {
+            switch item.mediaID.kind {
+            case .movie:
+                selectedMovie = SelectedMovie(id: item.mediaID.tmdbID)
+            case .series:
+                selectedSeries = SelectedSeries(id: item.mediaID.tmdbID)
+            }
+        }
+    }
+
+    @ViewBuilder
+    func availableContent(_ snapshot: HomeTrackingSnapshot) -> some View {
+        let items = availableItems(snapshot)
+
+        if items.isEmpty {
+            ContentUnavailableView(
+                "Nothing available",
+                systemImage: "checkmark.circle",
+                description: Text("Upcoming releases will move here when they are ready to watch.")
+            )
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 12)
+        } else {
+            LazyVStack(spacing: 20) {
+                ForEach(items) { item in
+                    availableCard(item)
+                        .transition(.opacity)
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    func availableCard(_ item: AvailableHomeItem) -> some View {
+        switch item {
+        case .movie(let movie):
+            MovieCard(
+                imageUrl: imageURL(for: movie),
+                title: movie.snapshot.title,
+                metadata: metadata(for: movie),
+                isSelected: movie.isWatched,
+                openDetails: {
+                    selectedMovie = SelectedMovie(id: movie.id.tmdbID)
+                },
+                toggleSelection: {
+                    withAnimation(.easeInOut(duration: 0.2)) {
+                        tracking.markWatched(movie.id)
+                    }
+                }
+            )
+        case .series(let series):
+            SeriesCard(
+                imageUrl: imageURL(for: series),
+                item: series,
+                openDetails: {
+                    selectedSeries = SelectedSeries(id: series.id.tmdbID)
+                },
+                markEpisodeWatched: { episode in
+                    withAnimation(.easeInOut(duration: 0.2)) {
+                        tracking.setEpisodeWatched(episode.id, in: series.id)
+                    }
+                }
+            )
+        }
+    }
+
+    func availableItems(_ snapshot: HomeTrackingSnapshot) -> [AvailableHomeItem] {
+        let movies = snapshot.availableMovies.map(AvailableHomeItem.movie)
+        let series = snapshot.availableSeries.map(AvailableHomeItem.series)
+        return (movies + series).sorted(by: isAvailableItemOrdered)
+    }
+
+    func isAvailableItemOrdered(_ lhs: AvailableHomeItem, _ rhs: AvailableHomeItem) -> Bool {
+        if lhs.lastActivityAt != rhs.lastActivityAt {
+            return lhs.lastActivityAt > rhs.lastActivityAt
+        }
+
+        return lhs.title < rhs.title
+    }
+
+    func metadata(for record: TrackedMovieRecord) -> String? {
+        guard let releaseDate = record.snapshot.releaseDate else {
+            return "Movie"
+        }
+
+        return "\(releaseDate.formatted(date: .abbreviated, time: .omitted)) • Movie"
+    }
+
+    func metadata(for item: SeriesHomeItem) -> String? {
+        if let nextAvailableEpisode = item.nextAvailableEpisode {
+            return "\(nextAvailableEpisode.episodeCode) • Series"
+        }
+
+        if let nextAirDate = item.nextAirDate {
+            return "\(nextAirDate.formatted(date: .abbreviated, time: .omitted)) • Series"
+        }
+
+        return "Series"
+    }
+
+    func upcomingMetadata(for item: SeriesHomeItem) -> String? {
+        if let nextUpcomingEpisode = item.nextUpcomingEpisode {
+            return "\(nextUpcomingEpisode.episodeCode) • Series"
+        }
+
+        if let nextAirDate = item.nextAirDate {
+            return "\(nextAirDate.formatted(date: .abbreviated, time: .omitted)) • Series"
+        }
+
+        return "Series"
+    }
+
+    func badge(for date: Date?) -> String? {
+        guard let date else {
+            return "Upcoming"
+        }
+
+        let days = Calendar.current.dateComponents(
+            [.day],
+            from: Calendar.current.startOfDay(for: Date()),
+            to: Calendar.current.startOfDay(for: date)
+        ).day ?? 0
+
+        return "\(days) days"
+    }
+
+    func imageURL(for record: TrackedMovieRecord) -> URL? {
+        imageURLBuilder.url(
+            path: record.snapshot.backdropPath ?? record.snapshot.posterPath,
+            width: .backdrop
+        )
+    }
+
+    func imageURL(for item: SeriesHomeItem) -> URL? {
+        imageURLBuilder.url(
+            path: item.backdropPath ?? item.posterPath,
+            width: .backdrop
+        )
+    }
+}
+
+private struct SelectedMovie: Identifiable, Hashable {
+    let id: Int
+}
+
+private struct SelectedSeries: Identifiable, Hashable {
+    let id: Int
+}
+
+private struct UpcomingHomeItem: Identifiable, Hashable {
+    let id: String
+    let title: String
+    let imageURL: URL?
+    let metadata: String?
+    let date: Date?
+    let mediaID: TrackedMediaID
+}
+
+private enum AvailableHomeItem: Identifiable {
+    case movie(TrackedMovieRecord)
+    case series(SeriesHomeItem)
+
+    var id: String {
+        switch self {
+        case .movie(let movie):
+            movie.id.id
+        case .series(let series):
+            series.id.id
+        }
+    }
+
+    var title: String {
+        switch self {
+        case .movie(let movie):
+            movie.snapshot.title
+        case .series(let series):
+            series.title
+        }
+    }
+
+    var lastActivityAt: Date {
+        switch self {
+        case .movie(let movie):
+            movie.createdAt
+        case .series(let series):
+            max(series.createdAt, series.lastEpisodeMarkedAt ?? .distantPast)
+        }
+    }
+}
+
+#Preview {
+    HomeScreen()
+        .environment(NetworkingManager(service: MockTMDBNetworkingService()))
+        .environment(SQLiteTrackingRepository(database: TrackingDatabase.previewDatabase()))
+}
