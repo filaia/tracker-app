@@ -40,6 +40,7 @@ struct MovieDetailsScreen: View {
                                 .textSelection(.enabled)
                                 .font(.largeTitle.weight(.bold))
                                 .foregroundStyle(.white)
+                                .lineLimit(3)
                             
                             if let tagline = movie.tagline {
                                 Text(tagline)

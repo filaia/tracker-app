@@ -47,6 +47,7 @@ struct SeriesDetailsScreen: View {
                                 .textSelection(.enabled)
                                 .font(.largeTitle.weight(.bold))
                                 .foregroundStyle(.white)
+                                .lineLimit(3)
 
                             if let tagline = series.tagline {
                                 Text(tagline)
