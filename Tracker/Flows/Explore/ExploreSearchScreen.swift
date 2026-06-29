@@ -60,7 +60,7 @@ struct ExploreSearchScreen: View {
             .frame(maxWidth: .infinity, minHeight: 320)
         } else {
             LazyVGrid(columns: resultColumns, spacing: 16) {
-                ForEach(Array(state.results.enumerated()), id: \.offset) { index, item in
+                ForEach(Array(state.results.enumerated()), id: \.element.id) { index, item in
                     searchRow(for: item)
                         .task {
                             await fetchMoreIfNeeded(currentIndex: index)
