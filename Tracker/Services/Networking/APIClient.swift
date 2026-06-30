@@ -28,7 +28,7 @@ struct APIClient {
         }
         
         guard (200...299).contains(httpResponse.statusCode) else {
-            let serverError = try? await makeDecoder().decode(ServerError.self, from: data)
+            let serverError = try? makeDecoder().decode(ServerError.self, from: data)
 
             if httpResponse.statusCode == 429 {
                 throw APIError.rateLimited(statusMessage: serverError?.statusMessage)
@@ -40,7 +40,7 @@ struct APIClient {
             )
         }
         
-        return try await makeDecoder().decode(type, from: data)
+        return try makeDecoder().decode(type, from: data)
     }
 
     private func makeDecoder() -> JSONDecoder {

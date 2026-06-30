@@ -32,16 +32,20 @@ struct ExploreSearchScreen: View {
         }
         .onSubmit(of: .search, submitSearch)
         .task(id: trimmedQuery) {
+            let searchQuery = trimmedQuery
+
             do {
-                guard trimmedQuery.isEmpty == false else {
+                guard searchQuery.isEmpty == false else {
                     resetSearchState()
                     return
                 }
 
                 try await Task.sleep(for: .seconds(1))
                 try Task.checkCancellation()
-                await performSearch()
+                await performSearch(query: searchQuery)
             } catch APIError.taskCancellation {
+                // ignore
+            } catch is CancellationError {
                 // ignore
             } catch {
                 // ignore
@@ -140,18 +144,20 @@ struct ExploreSearchScreen: View {
     }
 
     private func submitSearch() {
+        let searchQuery = trimmedQuery
+
         Task {
-            await performSearch(forceReload: true)
+            await performSearch(query: searchQuery, forceReload: true)
         }
     }
 
-    private func performSearch(forceReload: Bool = false) async {
-        guard trimmedQuery.isEmpty == false else { return }
-        guard forceReload || state.query != trimmedQuery || state.hasLoadedCurrentQuery == false else {
+    private func performSearch(query searchQuery: String, forceReload: Bool = false) async {
+        guard searchQuery.isEmpty == false else { return }
+        guard forceReload || state.query != searchQuery || state.hasLoadedCurrentQuery == false else {
             return
         }
 
-        state.query = trimmedQuery
+        state.query = searchQuery
         state.results = []
         state.currentPage = 1
         state.totalPages = 1
@@ -159,12 +165,16 @@ struct ExploreSearchScreen: View {
         state.loadingState = .loading
 
         do {
-            let response = try await networking.searchMulti(query: trimmedQuery, page: 1)
+            let response = try await networking.searchMulti(query: searchQuery, page: 1)
             state.results = ExploreMapper().mapSearch(response)
             state.currentPage = response.page
             state.totalPages = response.totalPages
             state.totalResults = response.totalResults
             state.loadingState = .loaded
+        } catch APIError.taskCancellation {
+            return
+        } catch is CancellationError {
+            return
         } catch {
             state.results = []
             state.currentPage = 1
@@ -175,7 +185,9 @@ struct ExploreSearchScreen: View {
     }
 
     private func fetchMore() async {
-        guard trimmedQuery.isEmpty == false else { return }
+        let searchQuery = state.query
+
+        guard searchQuery.isEmpty == false else { return }
         guard state.loadingState != .loading else { return }
         guard state.loadingState != .loadingMore else { return }
         guard state.results.isEmpty == false else { return }
@@ -186,12 +198,16 @@ struct ExploreSearchScreen: View {
 
         do {
             let nextPage = state.currentPage + 1
-            let response = try await networking.searchMulti(query: trimmedQuery, page: nextPage)
+            let response = try await networking.searchMulti(query: searchQuery, page: nextPage)
             state.results.append(contentsOf: ExploreMapper().mapSearch(response))
             state.currentPage = response.page
             state.totalPages = response.totalPages
             state.totalResults = response.totalResults
             state.loadingState = .loaded
+        } catch APIError.taskCancellation {
+            return
+        } catch is CancellationError {
+            return
         } catch {
             state.loadingState = .loadMoreError(error.localizedDescription)
         }
