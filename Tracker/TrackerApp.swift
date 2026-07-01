@@ -13,6 +13,7 @@ struct TrackerApp: App {
     @State private var networking: NetworkingManager
     @State private var tracking: SQLiteTrackingRepository
     @State private var syncEngine: SyncEngine
+    @State private var cloudSyncCoordinator: CloudSyncCoordinator
     @State private var cloudRestoreCoordinator: CloudRestoreCoordinator
     
     init() {
@@ -30,6 +31,10 @@ struct TrackerApp: App {
         self.networking = networking
         self.tracking = tracking
         self.syncEngine = syncEngine
+        cloudSyncCoordinator = CloudSyncCoordinator(
+            syncEngine: syncEngine,
+            tracking: tracking
+        )
         cloudRestoreCoordinator = CloudRestoreCoordinator(
             syncEngine: syncEngine,
             tracking: tracking
@@ -42,6 +47,7 @@ struct TrackerApp: App {
                 .environment(networking)
                 .environment(tracking)
                 .environment(syncEngine)
+                .environment(cloudSyncCoordinator)
                 .environment(cloudRestoreCoordinator)
         }
     }

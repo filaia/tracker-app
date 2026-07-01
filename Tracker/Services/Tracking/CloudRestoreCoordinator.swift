@@ -100,7 +100,7 @@ final class CloudRestoreCoordinator {
 
         do {
             try await syncEngine.start()
-            try await syncEngine.fetchChanges()
+            try await syncEngine.syncChanges()
         } catch {
             debugPrint("Failed to restore tracking data from iCloud: \(error)")
         }

@@ -5,20 +5,16 @@
 //  Created by Philip Zakharov on 01.06.2026.
 //
 
-import CloudKit
 import SQLiteData
 import SwiftUI
 import UIKit
 
 struct SettingsScreen: View {
     @Environment(\.openURL) private var openURL
+    @Environment(CloudSyncCoordinator.self) private var cloudSyncCoordinator
     @Environment(SyncEngine.self) private var syncEngine
     @Environment(SQLiteTrackingRepository.self) private var tracking
-    @AppStorage(SettingsStorage.lastCloudSyncAtKey) private var lastCloudSyncAt = 0.0
     @State private var presentedAlert: SettingsAlert?
-    @State private var cloudSyncStatus = CloudSyncStatus.loading
-    @State private var syncErrorMessage: String?
-    @State private var isSyncing = false
 
     var body: some View {
         Form {
@@ -28,9 +24,9 @@ struct SettingsScreen: View {
 
             Section {
                 LabeledContent {
-                    Text(cloudSyncStatus.title)
+                    Text(cloudSyncCoordinator.cloudSyncStatus.title)
                         .font(.subheadline.weight(.medium))
-                        .foregroundStyle(cloudSyncStatus.color)
+                        .foregroundStyle(cloudSyncCoordinator.cloudSyncStatus.color)
                 } label: {
                     Label("iCloud Sync", systemImage: "icloud.fill")
                 }
@@ -40,7 +36,7 @@ struct SettingsScreen: View {
                 } label: {
                     LabeledContent {
                         SyncNowStatusView(
-                            isSyncing: isSyncing || syncEngine.isFetchingChanges,
+                            isSyncing: cloudSyncCoordinator.isSyncing || syncEngine.isFetchingChanges,
                             lastSyncTitle: lastSyncTitle
                         )
                     } label: {
@@ -48,13 +44,13 @@ struct SettingsScreen: View {
                     }
                 }
                 .buttonStyle(.plain)
-                .disabled(isSyncing || syncEngine.isFetchingChanges)
+                .disabled(cloudSyncCoordinator.isSyncing || syncEngine.isFetchingChanges)
             } header: {
                 Text("iCloud")
             } footer: {
                 CloudSyncFooter(
-                    statusMessage: cloudSyncStatus.message,
-                    errorMessage: syncErrorMessage
+                    statusMessage: cloudSyncCoordinator.cloudSyncStatus.message,
+                    errorMessage: cloudSyncCoordinator.syncErrorMessage
                 )
             }
 
@@ -95,7 +91,7 @@ struct SettingsScreen: View {
         .navigationTitle("Settings")
         .toolbarTitleDisplayMode(.inlineLarge)
         .task {
-            await loadCloudSyncStatus()
+            await cloudSyncCoordinator.loadCloudSyncStatus()
         }
         .alert(item: $presentedAlert) { alert in
             switch alert {
@@ -121,18 +117,8 @@ struct SettingsScreen: View {
         }
     }
 
-    private func loadCloudSyncStatus() async {
-        do {
-            let status = try await CKContainer.default().accountStatus()
-            cloudSyncStatus = CloudSyncStatus(accountStatus: status)
-        } catch {
-            syncErrorMessage = error.localizedDescription
-            cloudSyncStatus = .unknown
-        }
-    }
-
     private var lastSyncTitle: String {
-        LastSyncFormatter.string(timestamp: lastCloudSyncAt)
+        LastSyncFormatter.string(timestamp: cloudSyncCoordinator.lastCloudSyncAt)
     }
 
     private func sendFeedback() {
@@ -149,26 +135,8 @@ struct SettingsScreen: View {
     }
 
     private func syncNow() {
-        guard !isSyncing else {
-            return
-        }
-
-        isSyncing = true
         Task {
-            defer { isSyncing = false }
-            syncErrorMessage = nil
-
-            do {
-                try await syncEngine.start()
-                try await syncEngine.fetchChanges()
-                tracking.reloadFromDatabase()
-                lastCloudSyncAt = Date().timeIntervalSince1970
-                cloudSyncStatus = .on
-            } catch {
-                cloudSyncStatus = CloudSyncStatus(error: error)
-                syncErrorMessage = cloudSyncStatus == .unknown ? error.localizedDescription : nil
-                debugPrint("Failed to sync tracking data from iCloud: \(error)")
-            }
+            await cloudSyncCoordinator.syncNow()
         }
     }
 }
@@ -255,81 +223,7 @@ private struct CloudSyncFooter: View {
     }
 }
 
-private enum CloudSyncStatus: Equatable {
-    case loading
-    case on
-    case unavailable
-    case temporarilyUnavailable
-    case restricted
-    case unknown
-
-    init(accountStatus: CKAccountStatus) {
-        switch accountStatus {
-        case .available:
-            self = .on
-        case .noAccount:
-            self = .unavailable
-        case .temporarilyUnavailable:
-            self = .temporarilyUnavailable
-        case .restricted:
-            self = .restricted
-        case .couldNotDetermine:
-            self = .unknown
-        @unknown default:
-            self = .unknown
-        }
-    }
-
-    init(error: Error) {
-        guard let cloudKitError = error as? CKError else {
-            self = .unknown
-            return
-        }
-
-        switch cloudKitError.code {
-        case .accountTemporarilyUnavailable:
-            self = .temporarilyUnavailable
-        case .notAuthenticated:
-            self = .unavailable
-        case .permissionFailure:
-            self = .restricted
-        default:
-            self = .unknown
-        }
-    }
-
-    var title: String {
-        switch self {
-        case .loading:
-            "Checking..."
-        case .on:
-            "On"
-        case .unavailable:
-            "Unavailable"
-        case .temporarilyUnavailable:
-            "Temporarily Unavailable"
-        case .restricted:
-            "Restricted"
-        case .unknown:
-            "Unknown"
-        }
-    }
-
-    var message: String? {
-        switch self {
-        case .temporarilyUnavailable:
-            "iCloud is temporarily unavailable for this Apple Account. Try again later or check iCloud status in Settings."
-        case .unavailable:
-            "Sign in to iCloud in Settings to sync Tracker across your devices."
-        case .restricted:
-            "iCloud access is restricted for this device or Apple Account."
-        case .unknown:
-            "Tracker could not determine the current iCloud sync status."
-        case .loading, .on:
-            nil
-        }
-    }
-
+private extension CloudSyncStatus {
     var color: Color {
         switch self {
         case .on:
@@ -344,10 +238,6 @@ private enum CloudSyncStatus: Equatable {
 
 private enum SettingsURL {
     static let privacy = URL(string: "https://gist.github.com/filaia/737dc1c2b0b7f9dd0015cedb7a68e64e")
-}
-
-private enum SettingsStorage {
-    static let lastCloudSyncAtKey = "settings.lastCloudSyncAt"
 }
 
 private enum LastSyncFormatter {
@@ -388,6 +278,7 @@ private enum SettingsAlert: Identifiable {
 
 #Preview {
     let database = TrackingDatabase.previewDatabase()
+    let tracking = SQLiteTrackingRepository(database: database)
     let syncEngine = try! SQLiteData.SyncEngine(
         for: database,
         tables: TrackedMediaRecordRow.self
@@ -396,6 +287,7 @@ private enum SettingsAlert: Identifiable {
     NavigationStack {
         SettingsScreen()
     }
-    .environment(SQLiteTrackingRepository(database: database))
+    .environment(tracking)
     .environment(syncEngine)
+    .environment(CloudSyncCoordinator(syncEngine: syncEngine, tracking: tracking))
 }

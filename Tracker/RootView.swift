@@ -13,6 +13,7 @@ struct RootView: View {
     @AppStorage(OnboardingStorage.hasCompletedKey) private var hasCompletedOnboarding = false
     @Environment(\.requestReview) private var requestReview
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(CloudSyncCoordinator.self) private var cloudSyncCoordinator
     @Environment(CloudRestoreCoordinator.self) private var cloudRestoreCoordinator
     @Environment(SyncEngine.self) private var syncEngine
     @Environment(SQLiteTrackingRepository.self) private var tracking
@@ -82,11 +83,22 @@ struct RootView: View {
         case .active:
             appReviewPrompt.appDidBecomeActive()
             scheduleReviewPromptCheck()
+            syncWithCloudIfNeeded()
         case .inactive, .background:
             appReviewPrompt.appDidLeaveActiveState()
             cancelReviewPromptCheck()
         @unknown default:
             cancelReviewPromptCheck()
+        }
+    }
+
+    private func syncWithCloudIfNeeded() {
+        guard hasCompletedOnboarding else {
+            return
+        }
+
+        Task {
+            await cloudSyncCoordinator.syncIfNeeded(reason: .appForeground)
         }
     }
 
@@ -126,9 +138,10 @@ struct RootView: View {
 }
 
 #Preview {
-    let tracking = SQLiteTrackingRepository(database: TrackingDatabase.previewDatabase())
+    let database = TrackingDatabase.previewDatabase()
+    let tracking = SQLiteTrackingRepository(database: database)
     let syncEngine = try! SQLiteData.SyncEngine(
-        for: TrackingDatabase.previewDatabase(),
+        for: database,
         tables: TrackedMediaRecordRow.self
     )
 
@@ -136,5 +149,6 @@ struct RootView: View {
         .environment(NetworkingManager(service: MockTMDBNetworkingService()))
         .environment(tracking)
         .environment(syncEngine)
+        .environment(CloudSyncCoordinator(syncEngine: syncEngine, tracking: tracking))
         .environment(CloudRestoreCoordinator(syncEngine: syncEngine, tracking: tracking))
 }
