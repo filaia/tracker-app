@@ -217,11 +217,17 @@ private extension HomeScreen {
     }
 
     func metadata(for record: TrackedMovieRecord) -> String? {
-        guard let releaseDate = record.snapshot.releaseDate else {
-            return "Movie"
+        var components = ["Movie"]
+
+        if let year = record.snapshot.releaseDate.map({ Calendar.current.component(.year, from: $0) }) {
+            components.append(String(year))
         }
 
-        return "\(releaseDate.formatted(date: .abbreviated, time: .omitted)) • Movie"
+        if let genre = record.snapshot.genres.first?.name, !genre.isEmpty {
+            components.append(genre)
+        }
+
+        return components.joined(separator: " • ")
     }
 
     func metadata(for item: SeriesHomeItem) -> String? {

@@ -38,6 +38,9 @@ struct SeriesTrackingSnapshotMapper {
             isInProduction: details.inProduction,
             numberOfEpisodes: details.numberOfEpisodes,
             numberOfSeasons: details.numberOfSeasons,
+            genres: genres(from: details, seriesID: seriesID),
+            countries: countries(from: details, seriesID: seriesID),
+            productionCompanies: productionCompanies(from: details, seriesID: seriesID),
             nextEpisode: details.nextEpisodeToAir.map { episodeMetadata($0, seriesID: seriesID) },
             lastEpisode: details.lastEpisodeToAir.map { episodeMetadata($0, seriesID: seriesID) },
             lastRefreshedAt: now,
@@ -103,5 +106,43 @@ struct SeriesTrackingSnapshotMapper {
             stillPath: response.stillPath,
             runtime: response.runtime
         )
+    }
+
+    private func genres(from response: TMDBSeriesDetailsResponse,
+                        seriesID: TrackedMediaID) -> [TrackedGenreMetadata] {
+        response.genres?.map {
+            TrackedGenreMetadata(mediaID: seriesID, genreID: $0.id, name: $0.name)
+        } ?? []
+    }
+
+    private func countries(from response: TMDBSeriesDetailsResponse,
+                           seriesID: TrackedMediaID) -> [TrackedCountryMetadata] {
+        if let countries = response.productionCountries?.compactMap({ country -> TrackedCountryMetadata? in
+            guard let code = country.iso31661, !code.isEmpty else {
+                return nil
+            }
+
+            let name = country.name.nonEmptyValue ?? code
+            return TrackedCountryMetadata(mediaID: seriesID, countryCode: code, name: name)
+        }), !countries.isEmpty {
+            return countries
+        }
+
+        return response.originCountry?.map {
+            TrackedCountryMetadata(mediaID: seriesID, countryCode: $0, name: $0)
+        } ?? []
+    }
+
+    private func productionCompanies(from response: TMDBSeriesDetailsResponse,
+                                     seriesID: TrackedMediaID) -> [TrackedProductionCompanyMetadata] {
+        response.productionCompanies?.map {
+            TrackedProductionCompanyMetadata(
+                mediaID: seriesID,
+                productionCompanyID: $0.id,
+                name: $0.name,
+                logoPath: $0.logoPath,
+                originCountry: $0.originCountry
+            )
+        } ?? []
     }
 }

@@ -117,15 +117,23 @@ private extension MovieDetailsMapper {
             parts.append(String(releaseDate.prefix(4)))
         }
 
+        if let genre = primaryGenre(from: response.genres) {
+            parts.append(genre)
+        }
+
         if let runtime = response.runtime, runtime > 0 {
             parts.append("\(runtime) min")
         }
 
-        if let status = response.status.nonEmptyValue {
-            parts.append(status)
+        return parts.joined(separator: " • ")
+    }
+
+    func primaryGenre(from genres: [TMDBGenreResponse]?) -> String? {
+        guard let genre = genres?.first?.name, !genre.isEmpty else {
+            return nil
         }
 
-        return parts.joined(separator: " • ")
+        return genre
     }
 
     func cast(from response: TMDBMovieDetailsResponse) -> [MoviePersonCredit] {

@@ -35,6 +35,8 @@ struct SeriesProgressProjector {
             title: record.snapshot.title,
             posterPath: record.snapshot.posterPath,
             backdropPath: record.snapshot.backdropPath,
+            firstAirDate: record.snapshot.firstAirDate,
+            genres: record.snapshot.genres,
             createdAt: record.createdAt,
             lastEpisodeMarkedAt: record.lastEpisodeMarkedAt,
             availability: availability,

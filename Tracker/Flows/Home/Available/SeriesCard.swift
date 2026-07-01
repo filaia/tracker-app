@@ -69,10 +69,17 @@ struct SeriesCard: View {
                 Text(item.title)
                     .font(.title3.weight(.bold))
                     .foregroundStyle(.white)
+                    .lineLimit(1)
 
-                Text(progressText)
+                Text(metadataText)
                     .font(.subheadline.weight(.medium))
                     .foregroundStyle(.white.opacity(0.75))
+                    .lineLimit(1)
+
+                Text(progressText)
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(.white.opacity(0.75))
+                    .lineLimit(1)
             }
 
             Spacer()
@@ -139,6 +146,20 @@ struct SeriesCard: View {
         "\(item.watchedEpisodesCount)/\(item.airedEpisodesCount) aired watched"
     }
 
+    private var metadataText: String {
+        var components = ["Series"]
+
+        if let year = item.firstAirDate.map({ Calendar.current.component(.year, from: $0) }) {
+            components.append(String(year))
+        }
+
+        if let genre = item.genres.first?.name, !genre.isEmpty {
+            components.append(genre)
+        }
+
+        return components.joined(separator: " • ")
+    }
+
 }
 
 #Preview {
@@ -162,6 +183,14 @@ struct SeriesCard: View {
                 title: "Indiana Jones",
                 posterPath: nil,
                 backdropPath: nil,
+                firstAirDate: .now,
+                genres: [
+                    TrackedGenreMetadata(
+                        mediaID: seriesID,
+                        genreID: 18,
+                        name: "Drama"
+                    )
+                ],
                 createdAt: .now,
                 lastEpisodeMarkedAt: nil,
                 availability: .available,

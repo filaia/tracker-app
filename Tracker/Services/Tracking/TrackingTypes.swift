@@ -320,6 +320,8 @@ struct SeriesHomeItem: Hashable, Identifiable, Sendable {
     var title: String
     var posterPath: String?
     var backdropPath: String?
+    var firstAirDate: Date?
+    var genres: [TrackedGenreMetadata]
     var createdAt: Date
     var lastEpisodeMarkedAt: Date?
     var availability: SeriesAvailability

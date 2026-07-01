@@ -172,7 +172,7 @@ private extension MovieDetailsScreen {
             genres: [],
             countries: [],
             productionCompanies: [],
-            heroMetadata: "2026 • 120 min • Released",
+            heroMetadata: "2026 • Action • 120 min",
             headerImageURL: nil,
             trailerURL: nil,
             detailsItems: [

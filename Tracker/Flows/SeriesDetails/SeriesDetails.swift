@@ -180,15 +180,40 @@ private extension SeriesDetailsMapper {
             parts.append(String(firstAirDate.prefix(4)))
         }
 
-        if let type = response.type.nonEmptyValue {
-            parts.append(type)
+        if let genre = primaryGenre(from: response.genres) {
+            parts.append(genre)
         }
 
-        if let status = response.status.nonEmptyValue {
+        if let seasons = response.numberOfSeasons, seasons > 0 {
+            parts.append(seasons == 1 ? "1 season" : "\(seasons) seasons")
+        }
+
+        if let status = notableStatus(response.status) {
             parts.append(status)
         }
 
         return parts.joined(separator: " • ")
+    }
+
+    func primaryGenre(from genres: [TMDBGenreResponse]?) -> String? {
+        guard let genre = genres?.first?.name, !genre.isEmpty else {
+            return nil
+        }
+
+        return genre
+    }
+
+    func notableStatus(_ status: String?) -> String? {
+        guard let status = status.nonEmptyValue else {
+            return nil
+        }
+
+        switch status.lowercased() {
+        case "ended", "canceled", "cancelled":
+            return status
+        default:
+            return nil
+        }
     }
 
     func detailsItems(from response: TMDBSeriesDetailsResponse) -> [DetailItem] {
