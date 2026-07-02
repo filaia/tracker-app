@@ -17,6 +17,7 @@ struct EpisodesListScreen: View {
 
     @State private var state: EpisodesListViewState = .loading
     @State private var selectionConfirmation: EpisodeSelectionConfirmation?
+    @State private var seasonUnwatchConfirmationEpisodeIDs: Set<Int>?
 
     var body: some View {
         let episodesList = state.episodesList ?? redactedEpisodesList
@@ -43,6 +44,18 @@ struct EpisodesListScreen: View {
                                 .font(.body)
                                 .foregroundStyle(.secondary)
                         }
+
+                        TrackingButton(
+                            title: seasonTrackingButtonTitle(for: episodesList),
+                            imageName: seasonTrackingButtonImageName(for: episodesList),
+                            isActive: isAvailableSeasonWatched(episodesList),
+                            fillsWidth: true
+                        ) {
+                            Task {
+                                await toggleAvailableSeasonWatched(episodesList)
+                            }
+                        }
+                        .disabled(availableSeasonEpisodeIDs(in: episodesList).isEmpty)
 
                         LazyVStack(spacing: 12) {
                             ForEach(episodesList.episodes) { episode in
@@ -93,6 +106,19 @@ struct EpisodesListScreen: View {
         } message: {
             Text(selectionConfirmation?.message ?? "")
         }
+        .alert("Unmark season?", isPresented: isSeasonUnwatchConfirmationPresented) {
+            Button("Cancel", role: .cancel) {}
+            Button("Unmark Season", role: .destructive) {
+                guard let seasonUnwatchConfirmationEpisodeIDs else {
+                    return
+                }
+
+                tracking.setEpisodesUnwatched(seasonUnwatchConfirmationEpisodeIDs, in: .series(seriesId))
+                self.seasonUnwatchConfirmationEpisodeIDs = nil
+            }
+        } message: {
+            Text("All available episodes in this season will be marked as unwatched.")
+        }
     }
 }
 
@@ -103,6 +129,16 @@ private extension EpisodesListScreen {
         } set: { isPresented in
             if !isPresented {
                 selectionConfirmation = nil
+            }
+        }
+    }
+
+    var isSeasonUnwatchConfirmationPresented: Binding<Bool> {
+        Binding {
+            seasonUnwatchConfirmationEpisodeIDs != nil
+        } set: { isPresented in
+            if !isPresented {
+                seasonUnwatchConfirmationEpisodeIDs = nil
             }
         }
     }
@@ -225,15 +261,36 @@ private extension EpisodesListScreen {
         tracking.setEpisodesUnwatched(episodeIDs, in: seriesID)
     }
 
+    func toggleAvailableSeasonWatched(_ episodesList: EpisodesList) async {
+        let seriesID = TrackedMediaID.series(seriesId)
+        let availableEpisodeIDs = availableSeasonEpisodeIDs(in: episodesList)
+        let unwatchedEpisodeIDs = availableUnwatchedSeasonEpisodeIDs(in: episodesList)
+
+        guard !availableEpisodeIDs.isEmpty else {
+            return
+        }
+
+        if unwatchedEpisodeIDs.isEmpty {
+            seasonUnwatchConfirmationEpisodeIDs = availableEpisodeIDs
+            return
+        }
+
+        do {
+            guard try await trackedSeriesRecord() != nil else {
+                return
+            }
+
+            tracking.setEpisodesWatched(unwatchedEpisodeIDs, in: seriesID)
+        } catch {
+            debugPrint("Failed to mark season watched for series \(seriesId): \(error)")
+        }
+    }
+
     func startWatching(_ episode: SeriesEpisode, includesPreviousEpisodes: Bool) async {
         let seriesID = TrackedMediaID.series(seriesId)
 
         do {
-            if tracking.seriesRecord(for: seriesID) == nil {
-                try await followSeriesForEpisodeTracking()
-            }
-
-            guard let record = tracking.seriesRecord(for: seriesID) else {
+            guard let record = try await trackedSeriesRecord() else {
                 return
             }
 
@@ -247,6 +304,16 @@ private extension EpisodesListScreen {
         } catch {
             debugPrint("Failed to start tracking series \(seriesId): \(error)")
         }
+    }
+
+    func trackedSeriesRecord() async throws -> TrackedSeriesRecord? {
+        let seriesID = TrackedMediaID.series(seriesId)
+
+        if tracking.seriesRecord(for: seriesID) == nil {
+            try await followSeriesForEpisodeTracking()
+        }
+
+        return tracking.seriesRecord(for: seriesID)
     }
 
     func followSeriesForEpisodeTracking() async throws {
@@ -284,6 +351,36 @@ private extension EpisodesListScreen {
     func previousUnwatchedEpisodeIDs(before episode: SeriesEpisode, in record: TrackedSeriesRecord) -> Set<Int> {
         previousEpisodeIDs(before: episode, in: record)
             .subtracting(record.watchedEpisodeIDs)
+    }
+
+    func seasonTrackingButtonTitle(for episodesList: EpisodesList) -> String {
+        isAvailableSeasonWatched(episodesList) ? "Unmark Season" : "Mark Season Watched"
+    }
+
+    func seasonTrackingButtonImageName(for episodesList: EpisodesList) -> String {
+        isAvailableSeasonWatched(episodesList) ? "xmark.circle.fill" : "checkmark.circle.fill"
+    }
+
+    func isAvailableSeasonWatched(_ episodesList: EpisodesList) -> Bool {
+        let availableEpisodeIDs = availableSeasonEpisodeIDs(in: episodesList)
+
+        return !availableEpisodeIDs.isEmpty && availableUnwatchedSeasonEpisodeIDs(in: episodesList).isEmpty
+    }
+
+    func availableSeasonEpisodeIDs(in episodesList: EpisodesList) -> Set<Int> {
+        Set(
+            episodesList.episodes
+                .filter(\.isAvailableToWatch)
+                .map(\.id)
+        )
+    }
+
+    func availableUnwatchedSeasonEpisodeIDs(in episodesList: EpisodesList) -> Set<Int> {
+        guard let record = tracking.seriesRecord(for: .series(seriesId)) else {
+            return availableSeasonEpisodeIDs(in: episodesList)
+        }
+
+        return availableSeasonEpisodeIDs(in: episodesList).subtracting(record.watchedEpisodeIDs)
     }
 
     func followingWatchedEpisodeIDs(after episode: SeriesEpisode, in record: TrackedSeriesRecord) -> Set<Int> {

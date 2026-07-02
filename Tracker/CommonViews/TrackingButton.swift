@@ -12,17 +12,20 @@ struct TrackingButton: View {
     let imageName: String
     let isActive: Bool
     let isLoading: Bool
+    let fillsWidth: Bool
     let action: () -> Void
 
     init(title: String,
          imageName: String,
          isActive: Bool,
          isLoading: Bool = false,
+         fillsWidth: Bool = false,
          action: @escaping () -> Void) {
         self.title = title
         self.imageName = imageName
         self.isActive = isActive
         self.isLoading = isLoading
+        self.fillsWidth = fillsWidth
         self.action = action
     }
     
@@ -30,6 +33,7 @@ struct TrackingButton: View {
         HapticButton(action: action) {
             ZStack {
                 Label(title, systemImage: imageName)
+                    .frame(maxWidth: fillsWidth ? .infinity : nil)
                     .opacity(isLoading ? 0 : 1)
 
                 if isLoading {
