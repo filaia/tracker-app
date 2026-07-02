@@ -12,8 +12,8 @@ struct ProfileScreen: View {
     @State private var isSettingsPresented = false
 
     private let columns = [
-        GridItem(.flexible(), spacing: 16),
-        GridItem(.flexible(), spacing: 16)
+        GridItem(.flexible()),
+        GridItem(.flexible())
     ]
 
     var body: some View {
@@ -21,9 +21,9 @@ struct ProfileScreen: View {
         let statistics = ProfileWatchStatistics(snapshot: snapshot)
         let summaryItems = ProfileSummaryItem.items(snapshot: snapshot)
 
-        ScrollView {
-            LazyVStack(alignment: .leading, spacing: 28) {
-                HeaderView(title: "Statistics") {
+        Form {
+            Section("Statistics") {
+                VStack {
                     LazyVGrid(columns: columns, spacing: 16) {
                         ForEach(ProfileStatisticItem.items(statistics: statistics)) { item in
                             GradientSummaryCard(
@@ -31,32 +31,29 @@ struct ProfileScreen: View {
                                 value: item.value,
                                 iconSystemName: item.iconSystemName,
                                 startColor: item.startColor,
-                                endColor: item.endColor,
-                                height: 120
+                                endColor: item.endColor
                             )
                         }
                     }
                 }
+                .padding(.vertical, 4)
+                .listRowInsets(EdgeInsets())
+                .listRowBackground(Color.clear)
+            }
 
-                HeaderView(title: "Library") {
-                    LazyVGrid(columns: columns, spacing: 16) {
-                        ForEach(summaryItems) { item in
-                            NavigationLink(value: item.destination) {
-                                GradientSummaryCard(
-                                    title: item.title,
-                                    value: item.value,
-                                    iconSystemName: item.iconSystemName,
-                                    startColor: item.startColor,
-                                    endColor: item.endColor,
-                                    height: 120
-                                )
-                            }
-                            .buttonStyle(.plain)
+            Section("Library") {
+                ForEach(summaryItems) { item in
+                    NavigationLink(value: item.destination) {
+                        LabeledContent {
+                            Text(item.value)
+                                .font(.subheadline.weight(.medium))
+                                .foregroundStyle(.secondary)
+                        } label: {
+                            Label(item.title, systemImage: item.iconSystemName)
                         }
                     }
                 }
             }
-            .safeAreaPadding()
         }
         .navigationTitle("Profile")
         .toolbarTitleDisplayMode(.inlineLarge)
@@ -179,8 +176,6 @@ private struct ProfileSummaryItem: Identifiable {
     let title: String
     let value: String
     let iconSystemName: String
-    let startColor: Color
-    let endColor: Color
 }
 
 private extension ProfileSummaryItem {
@@ -190,41 +185,31 @@ private extension ProfileSummaryItem {
                 destination: .following,
                 title: "Following",
                 value: "\(ProfileDestination.following.count(in: snapshot))",
-                iconSystemName: "checkmark.circle",
-                startColor: .orange.opacity(0.65),
-                endColor: .orange
+                iconSystemName: "checkmark.circle"
             ),
             ProfileSummaryItem(
                 destination: .watching,
                 title: "Watching",
                 value: "\(ProfileDestination.watching.count(in: snapshot))",
-                iconSystemName: "play",
-                startColor: .green.opacity(0.65),
-                endColor: .green
+                iconSystemName: "play"
             ),
             ProfileSummaryItem(
                 destination: .paused,
                 title: "Paused",
                 value: "\(ProfileDestination.paused.count(in: snapshot))",
-                iconSystemName: "pause.fill",
-                startColor: .yellow.opacity(0.75),
-                endColor: .yellow
+                iconSystemName: "pause.fill"
             ),
             ProfileSummaryItem(
                 destination: .watched,
                 title: "Watched",
                 value: "\(ProfileDestination.watched.count(in: snapshot))",
-                iconSystemName: "checkmark",
-                startColor: .gray.opacity(0.6),
-                endColor: .gray
+                iconSystemName: "checkmark"
             ),
             ProfileSummaryItem(
                 destination: .dropped,
                 title: "Dropped",
                 value: "\(ProfileDestination.dropped.count(in: snapshot))",
-                iconSystemName: "xmark",
-                startColor: .red.opacity(0.65),
-                endColor: .red
+                iconSystemName: "xmark"
             )
         ]
     }
