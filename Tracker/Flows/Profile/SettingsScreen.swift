@@ -34,13 +34,11 @@ struct SettingsScreen: View {
                 Button {
                     syncNow()
                 } label: {
-                    LabeledContent {
+                    SettingsRowContent(title: "Sync Now", systemImage: "arrow.triangle.2.circlepath") {
                         SyncNowStatusView(
                             isSyncing: cloudSyncCoordinator.isSyncing || syncEngine.isFetchingChanges,
                             lastSyncTitle: lastSyncTitle
                         )
-                    } label: {
-                        Label("Sync Now", systemImage: "arrow.triangle.2.circlepath")
                     }
                 }
                 .buttonStyle(.plain)
@@ -58,12 +56,10 @@ struct SettingsScreen: View {
                 Button {
                     sendFeedback()
                 } label: {
-                    LabeledContent {
+                    SettingsRowContent(title: "Send Feedback", systemImage: "envelope") {
                         Image(systemName: "chevron.forward")
                             .font(.caption.weight(.semibold))
                             .foregroundStyle(.tertiary)
-                    } label: {
-                        Label("Send Feedback", systemImage: "envelope")
                     }
                 }
                 .buttonStyle(.plain)
@@ -184,15 +180,29 @@ private struct SettingsLinkRow: View {
 
             openURL(url)
         } label: {
-            LabeledContent {
+            SettingsRowContent(title: title, systemImage: systemImage) {
                 Image(systemName: "chevron.forward")
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(.tertiary)
-            } label: {
-                Label(title, systemImage: systemImage)
             }
         }
         .buttonStyle(.plain)
+    }
+}
+
+private struct SettingsRowContent<TrailingContent: View>: View {
+    let title: String
+    let systemImage: String
+    @ViewBuilder let trailingContent: () -> TrailingContent
+
+    var body: some View {
+        LabeledContent {
+            trailingContent()
+        } label: {
+            Label(title, systemImage: systemImage)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .contentShape(Rectangle())
     }
 }
 
