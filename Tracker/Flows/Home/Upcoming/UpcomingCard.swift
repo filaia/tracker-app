@@ -89,7 +89,7 @@ struct MediaListCard: View {
     let imageURL: URL?
     let title: String
     let metadata: String
-    let badge: String
+    let badge: String?
     let placeholderSystemImage: String
     let openDetails: () -> Void
 
@@ -127,13 +127,15 @@ struct MediaListCard: View {
 
     private var overlayContent: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(badge)
-                .font(.caption.weight(.bold))
-                .foregroundStyle(.white)
-                .padding(.horizontal, 10)
-                .padding(.vertical, 6)
-                .background(.black.opacity(0.4))
-                .clipShape(Capsule())
+            if let badge {
+                Text(badge)
+                    .font(.caption.weight(.bold))
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 6)
+                    .background(.black.opacity(0.4))
+                    .clipShape(Capsule())
+            }
 
             VStack(alignment: .leading, spacing: 4) {
                 Text(title)

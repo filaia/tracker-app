@@ -22,26 +22,23 @@ struct ProfileScreen: View {
         let summaryItems = ProfileSummaryItem.items(snapshot: snapshot)
 
         Form {
-            Section("Statistics") {
-                VStack {
-                    LazyVGrid(columns: columns, spacing: 16) {
-                        ForEach(ProfileStatisticItem.items(statistics: statistics)) { item in
-                            GradientSummaryCard(
-                                title: item.title,
-                                value: item.value,
-                                iconSystemName: item.iconSystemName,
-                                startColor: item.startColor,
-                                endColor: item.endColor
-                            )
-                        }
+            Section {
+                LazyVGrid(columns: columns) {
+                    ForEach(ProfileStatisticItem.items(statistics: statistics)) { item in
+                        GradientSummaryCard(
+                            title: item.title,
+                            value: item.value,
+                            iconSystemName: item.iconSystemName,
+                            startColor: item.startColor,
+                            endColor: item.endColor
+                        )
                     }
                 }
-                .padding(.vertical, 4)
                 .listRowInsets(EdgeInsets())
                 .listRowBackground(Color.clear)
             }
 
-            Section("Library") {
+            Section {
                 ForEach(summaryItems) { item in
                     NavigationLink(value: item.destination) {
                         LabeledContent {
@@ -53,6 +50,9 @@ struct ProfileScreen: View {
                         }
                     }
                 }
+            } header: {
+                HeaderView(title: "Library", isChevronHidden: true)
+                    .foregroundStyle(.primary)
             }
         }
         .navigationTitle("Profile")
@@ -138,32 +138,32 @@ private struct ProfileStatisticItem: Identifiable {
                 title: "Movies Watched",
                 value: statistics.watchedMovies.formatted(),
                 iconSystemName: "film.fill",
-                startColor: .orange.opacity(0.65),
-                endColor: .orange
+                startColor: .orange,
+                endColor: .pink
             ),
             ProfileStatisticItem(
                 id: .episodes,
                 title: "Episodes Watched",
                 value: statistics.watchedEpisodes.formatted(),
                 iconSystemName: "play.rectangle.fill",
-                startColor: .blue.opacity(0.65),
-                endColor: .blue
+                startColor: .blue,
+                endColor: .cyan
             ),
             ProfileStatisticItem(
                 id: .series,
                 title: "Series Completed",
                 value: statistics.completedSeries.formatted(),
                 iconSystemName: "tv.fill",
-                startColor: .green.opacity(0.65),
-                endColor: .green
+                startColor: .mint,
+                endColor: .teal
             ),
             ProfileStatisticItem(
                 id: .watchTime,
                 title: "Watch Time",
                 value: statistics.watchTime,
                 iconSystemName: "clock.fill",
-                startColor: .teal.opacity(0.65),
-                endColor: .teal
+                startColor: .purple,
+                endColor: .indigo
             )
         ]
     }

@@ -104,7 +104,7 @@ private struct ExploreLandingContent: View {
             }
 
             HeaderView(title: "Genres") {
-                LazyVGrid(columns: genreColumns, spacing: 16) {
+                LazyVGrid(columns: genreColumns) {
                     ForEach(genres) { genre in
                         NavigationLink {
                             GenreResultsScreen(genre: genre)

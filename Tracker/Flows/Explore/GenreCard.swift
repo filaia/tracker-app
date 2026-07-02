@@ -40,7 +40,7 @@ struct GradientSummaryCard: View {
     }
 
     var body: some View {
-        RoundedRectangle(cornerRadius: Constants.cornerRadius)
+        RoundedRectangle(cornerRadius: Constants.cornerRadius, style: .continuous)
             .fill(
                 LinearGradient(
                     colors: [startColor, endColor],

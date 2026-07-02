@@ -26,31 +26,31 @@ struct GenreResultsScreen: View {
 
     var body: some View {
         ScrollView {
-            LazyVGrid(columns: columns, spacing: 16) {
-                ForEach(Array(items.enumerated()), id: \.offset) { _, item in
-                    resultRow(for: item)
-                }
-            }
-            .padding()
-        }
-        .overlay(alignment: .bottom) {
-            loadingOverlay
-        }
-        .navigationTitle(genre.title)
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            if genre.supportsPicker {
-                ToolbarItem(placement: .principal) {
+            VStack(spacing: 16) {
+                if genre.supportsPicker {
                     Picker("Media Type", selection: $selectedKind) {
                         ForEach(genre.supportedKinds) { kind in
                             Text(kind.title).tag(kind)
                         }
                     }
                     .pickerStyle(.segmented)
-                    .frame(maxWidth: 220)
+                    .padding(.horizontal)
                 }
+
+                LazyVGrid(columns: columns, spacing: 16) {
+                    ForEach(Array(items.enumerated()), id: \.offset) { _, item in
+                        resultRow(for: item)
+                    }
+                }
+                .padding(.horizontal)
             }
+            .padding(.vertical)
         }
+        .overlay(alignment: .bottom) {
+            loadingOverlay
+        }
+        .navigationTitle(genre.title)
+        .navigationBarTitleDisplayMode(.inline)
         .onChange(of: selectedKind) { _, _ in
             Task {
                 await loadInitialPage()
