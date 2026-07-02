@@ -56,19 +56,23 @@ struct MovieCard: View {
 
     private var overlayContent: some View {
         HStack(alignment: .bottom) {
-            VStack(alignment: .leading) {
-                Text(title)
-                    .font(.title3.weight(.bold))
-                    .foregroundStyle(.white)
+            HStack {
+                VStack(alignment: .leading) {
+                    Text(title)
+                        .font(.title3.weight(.bold))
+                        .foregroundStyle(.white)
 
-                if let metadata, !metadata.isEmpty {
-                    Text(metadata)
-                        .font(.subheadline.weight(.medium))
-                        .foregroundStyle(.white.opacity(0.75))
+                    if let metadata, !metadata.isEmpty {
+                        Text(metadata)
+                            .font(.subheadline.weight(.medium))
+                            .foregroundStyle(.white.opacity(0.75))
+                    }
                 }
-            }
 
-            Spacer()
+                Spacer()
+            }
+            .contentShape(Rectangle())
+            .onTapGesture(perform: openDetails)
 
             HapticButton {
                 toggleSelection()

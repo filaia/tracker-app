@@ -85,6 +85,8 @@ struct SeriesCard: View {
             Spacer()
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+        .contentShape(Rectangle())
+        .onTapGesture(perform: openDetails)
     }
 
     @ViewBuilder
@@ -107,16 +109,20 @@ struct SeriesCard: View {
     private func episodeRow(_ episode: TrackedEpisodeMetadata) -> some View {
         HStack(spacing: 12) {
             HStack {
-                Text(episode.episodeCode)
-                    .font(.subheadline.weight(.medium))
-                    .foregroundStyle(.secondary)
+                HStack {
+                    Text(episode.episodeCode)
+                        .font(.subheadline.weight(.medium))
+                        .foregroundStyle(.secondary)
 
-                Text(episode.title)
-                    .font(.subheadline.weight(.medium))
+                    Text(episode.title)
+                        .font(.subheadline.weight(.medium))
+                }
+                .lineLimit(1)
+
+                Spacer()
             }
-            .lineLimit(1)
-
-            Spacer()
+            .contentShape(Rectangle())
+            .onTapGesture(perform: openDetails)
 
             HapticButton {
                 markEpisodeWatched(episode)
