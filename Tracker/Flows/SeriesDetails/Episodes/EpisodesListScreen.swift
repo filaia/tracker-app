@@ -18,6 +18,7 @@ struct EpisodesListScreen: View {
     @State private var state: EpisodesListViewState = .loading
     @State private var selectionConfirmation: EpisodeSelectionConfirmation?
     @State private var seasonUnwatchConfirmationEpisodeIDs: Set<Int>?
+    @State private var isSeasonTrackingButtonLoading = false
 
     var body: some View {
         let episodesList = state.episodesList ?? redactedEpisodesList
@@ -49,13 +50,15 @@ struct EpisodesListScreen: View {
                             title: seasonTrackingButtonTitle(for: episodesList),
                             imageName: seasonTrackingButtonImageName(for: episodesList),
                             isActive: isAvailableSeasonWatched(episodesList),
-                            fillsWidth: true
+                            isLoading: isSeasonTrackingButtonLoading,
+                            fillsWidth: true,
+                            visualStyle: .hero(width: .fillsAvailable, usesActiveAppearance: false)
                         ) {
                             Task {
                                 await toggleAvailableSeasonWatched(episodesList)
                             }
                         }
-                        .disabled(availableSeasonEpisodeIDs(in: episodesList).isEmpty)
+                        .disabled(availableSeasonEpisodeIDs(in: episodesList).isEmpty || isSeasonTrackingButtonLoading)
 
                         LazyVStack(spacing: 12) {
                             ForEach(episodesList.episodes) { episode in
@@ -262,6 +265,10 @@ private extension EpisodesListScreen {
     }
 
     func toggleAvailableSeasonWatched(_ episodesList: EpisodesList) async {
+        guard !isSeasonTrackingButtonLoading else {
+            return
+        }
+
         let seriesID = TrackedMediaID.series(seriesId)
         let availableEpisodeIDs = availableSeasonEpisodeIDs(in: episodesList)
         let unwatchedEpisodeIDs = availableUnwatchedSeasonEpisodeIDs(in: episodesList)
@@ -273,6 +280,11 @@ private extension EpisodesListScreen {
         if unwatchedEpisodeIDs.isEmpty {
             seasonUnwatchConfirmationEpisodeIDs = availableEpisodeIDs
             return
+        }
+
+        isSeasonTrackingButtonLoading = true
+        defer {
+            isSeasonTrackingButtonLoading = false
         }
 
         do {

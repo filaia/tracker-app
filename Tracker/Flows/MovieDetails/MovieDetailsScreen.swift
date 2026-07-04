@@ -210,8 +210,13 @@ private extension MovieDetailsScreen {
     @ViewBuilder
     func trackingActions(_ movie: MovieDetails) -> some View {
         if let record = tracking.movieRecord(for: .movie(movie.id)), record.isFollowing {
-            HStack(spacing: 12) {
-                TrackingButton(title: "Following", imageName: "checkmark", isActive: true) {
+            TrackingActionsRow {
+                TrackingButton(
+                    title: "Following",
+                    imageName: "checkmark",
+                    isActive: true,
+                    visualStyle: .hero(collapsesWhenActive: true)
+                ) {
                     pendingUnfollowID = record.id
                 }
 
@@ -229,7 +234,9 @@ private extension MovieDetailsScreen {
                     TrackingButton(
                         title: "Watch",
                         imageName: "play.fill",
-                        isActive: false
+                        isActive: false,
+                        fillsWidth: true,
+                        visualStyle: .hero(width: .fixedAction)
                     ) {
                         tracking.markWatched(record.id)
                     }
@@ -237,12 +244,23 @@ private extension MovieDetailsScreen {
                 }
             }
         } else {
-            HStack(spacing: 12) {
-                TrackingButton(title: "Follow", imageName: "plus", isActive: false) {
+            TrackingActionsRow {
+                TrackingButton(
+                    title: "Follow",
+                    imageName: "plus",
+                    isActive: false,
+                    visualStyle: .hero(collapsesWhenActive: true)
+                ) {
                     follow(movie)
                 }
 
-                TrackingButton(title: "Watch", imageName: "play.fill", isActive: false) {
+                TrackingButton(
+                    title: "Watch",
+                    imageName: "play.fill",
+                    isActive: false,
+                    fillsWidth: true,
+                    visualStyle: .hero(width: .fixedAction)
+                ) {
                     markWatched(movie)
                 }
                 .disabled(!movie.isAvailableToWatch)
@@ -255,7 +273,9 @@ private extension MovieDetailsScreen {
             return
         }
 
-        tracking.unfollow(pendingUnfollowID)
+        withAnimation(.spring(response: 0.36, dampingFraction: 0.78)) {
+            tracking.unfollow(pendingUnfollowID)
+        }
         self.pendingUnfollowID = nil
     }
 
@@ -264,12 +284,16 @@ private extension MovieDetailsScreen {
             return
         }
 
-        tracking.followMovie(snapshot: movie.trackingSnapshot)
+        withAnimation(.spring(response: 0.36, dampingFraction: 0.78)) {
+            tracking.followMovie(snapshot: movie.trackingSnapshot)
+        }
     }
 
     func markWatched(_ movie: MovieDetails) {
         follow(movie)
-        tracking.markWatched(.movie(movie.id))
+        withAnimation(.spring(response: 0.36, dampingFraction: 0.78)) {
+            tracking.markWatched(.movie(movie.id))
+        }
     }
 
     @ViewBuilder

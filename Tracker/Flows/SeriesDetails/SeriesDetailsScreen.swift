@@ -281,8 +281,13 @@ private extension SeriesDetailsScreen {
     @ViewBuilder
     func trackingActions(_ series: SeriesDetails) -> some View {
         if let record = tracking.seriesRecord(for: .series(series.id)), record.isFollowing {
-            HStack(spacing: 12) {
-                TrackingButton(title: "Following", imageName: "checkmark", isActive: true) {
+            TrackingActionsRow {
+                TrackingButton(
+                    title: "Following",
+                    imageName: "checkmark",
+                    isActive: true,
+                    visualStyle: .hero(collapsesWhenActive: true)
+                ) {
                     pendingUnfollowID = record.id
                 }
 
@@ -360,7 +365,9 @@ private extension SeriesDetailsScreen {
                     TrackingButton(
                         title: watchButtonTitle(for: record),
                         imageName: watchButtonImageName(for: record),
-                        isActive: record.userState == .watching
+                        isActive: false,
+                        fillsWidth: true,
+                        visualStyle: .hero(width: .fixedAction)
                     ) {
                         tracking.markSeriesWatching(record.id)
                     }
@@ -368,12 +375,13 @@ private extension SeriesDetailsScreen {
                 }
             }
         } else {
-            HStack(spacing: 12) {
+            TrackingActionsRow {
                 TrackingButton(
                     title: "Follow",
                     imageName: "plus",
                     isActive: false,
-                    isLoading: pendingTrackingAction == .follow
+                    isLoading: pendingTrackingAction == .follow,
+                    visualStyle: .hero(collapsesWhenActive: true)
                 ) {
                     performTrackingAction(.follow)
                 }
@@ -383,7 +391,9 @@ private extension SeriesDetailsScreen {
                     title: "Watch",
                     imageName: "play.fill",
                     isActive: false,
-                    isLoading: pendingTrackingAction == .watch
+                    isLoading: pendingTrackingAction == .watch,
+                    fillsWidth: true,
+                    visualStyle: .hero(width: .fixedAction)
                 ) {
                     performTrackingAction(.watch)
                 }
@@ -413,7 +423,9 @@ private extension SeriesDetailsScreen {
 
     func performTrackingMenuAction(_ action: () -> Void) {
         trackingMenuFeedbackTrigger.toggle()
-        action()
+        withAnimation(.spring(response: 0.36, dampingFraction: 0.78)) {
+            action()
+        }
     }
 
     func watchButtonTitle(for record: TrackedSeriesRecord) -> String {
@@ -429,7 +441,9 @@ private extension SeriesDetailsScreen {
             return
         }
 
-        tracking.unfollow(pendingUnfollowID)
+        withAnimation(.spring(response: 0.36, dampingFraction: 0.78)) {
+            tracking.unfollow(pendingUnfollowID)
+        }
         self.pendingUnfollowID = nil
     }
 
@@ -440,9 +454,13 @@ private extension SeriesDetailsScreen {
 
         switch pendingSeriesStatusChange {
         case .paused(let id):
-            tracking.pauseSeries(id)
+            withAnimation(.spring(response: 0.36, dampingFraction: 0.78)) {
+                tracking.pauseSeries(id)
+            }
         case .dropped(let id):
-            tracking.dropSeries(id)
+            withAnimation(.spring(response: 0.36, dampingFraction: 0.78)) {
+                tracking.dropSeries(id)
+            }
         }
 
         self.pendingSeriesStatusChange = nil
@@ -477,11 +495,13 @@ private extension SeriesDetailsScreen {
                 details: latestResponse,
                 seasonDetails: seasonDetails
             )
-            tracking.followSeries(
-                snapshot: payload.snapshot,
-                seasons: payload.seasons,
-                episodes: payload.episodes
-            )
+            withAnimation(.spring(response: 0.36, dampingFraction: 0.78)) {
+                tracking.followSeries(
+                    snapshot: payload.snapshot,
+                    seasons: payload.seasons,
+                    episodes: payload.episodes
+                )
+            }
         } catch {
             debugPrint("Failed to follow series \(seriesId): \(error)")
         }
@@ -495,7 +515,9 @@ private extension SeriesDetailsScreen {
             return
         }
 
-        tracking.markSeriesWatching(id)
+        withAnimation(.spring(response: 0.36, dampingFraction: 0.78)) {
+            tracking.markSeriesWatching(id)
+        }
     }
 
     func fetchSeasonDetails(_ seasonNumbers: [Int]) async throws -> [TMDBSeriesSeasonsDetailsResponse] {

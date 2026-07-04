@@ -145,10 +145,10 @@ private struct NotificationComingSoonRow: View {
                 .foregroundStyle(.blue)
                 .padding(.horizontal, 9)
                 .padding(.vertical, 5)
-                .background(Color.blue.tertiary, in: Capsule())
+                .background(Color.accentColor.tertiary, in: Capsule())
                 .overlay {
                     Capsule()
-                        .strokeBorder(Color.blue.secondary)
+                        .strokeBorder(Color.accentColor.secondary)
                 }
         } label: {
             Label {

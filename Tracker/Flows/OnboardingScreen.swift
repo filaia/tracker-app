@@ -75,14 +75,13 @@ private extension OnboardingScreen {
     }
 
     var continueButton: some View {
-        Button(action: onContinue) {
-            Text("Start Exploring")
-                .font(.headline)
-                .frame(maxWidth: .infinity)
-        }
-        .buttonStyle(.borderedProminent)
-        .buttonBorderShape(.capsule)
-        .controlSize(.large)
+        TrackingButton(
+            title: "Start Exploring",
+            isActive: false,
+            fillsWidth: true,
+            visualStyle: .hero(width: .fillsAvailable),
+            action: onContinue
+        )
         .padding(.horizontal, 24)
         .padding(.vertical, 12)
     }

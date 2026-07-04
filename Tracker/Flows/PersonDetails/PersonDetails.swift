@@ -58,11 +58,23 @@ struct PersonDetailsMapper {
 private extension PersonDetailsMapper {
     func heroMetadata(from response: TMDBPersonDetailsResponse) -> String {
         [
-            response.birthday.nonEmptyValue,
+            formattedBirthday(response.birthday),
             response.placeOfBirth.nonEmptyValue
         ]
         .compactMap(\.self)
         .joined(separator: " • ")
+    }
+
+    func formattedBirthday(_ value: String?) -> String? {
+        guard let value = value.nonEmptyValue else {
+            return nil
+        }
+
+        guard let date = TMDBDateParser().date(from: value) else {
+            return value
+        }
+
+        return date.formatted(Date.FormatStyle.dateTime.month(.abbreviated).day().year())
     }
 
     func knownFor(from response: TMDBPersonDetailsResponse) -> [PersonKnownForCredit] {

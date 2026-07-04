@@ -83,12 +83,12 @@ private struct EpisodeSelectionCheckmarkView: View {
     var body: some View {
         HapticButton(action: action) {
             Image(systemName: "checkmark")
-                .font(.system(size: 15, weight: .semibold))
+                .font(.body.weight(.semibold))
                 .foregroundStyle(isSelected ? .white : .secondary)
                 .frame(width: 36, height: 36)
                 .background {
                     Circle()
-                        .fill(isSelected ? Color.blue : Color.gray.opacity(0.12))
+                        .fill(isSelected ? Color.black.opacity(0.88) : Color.gray.opacity(0.12))
                 }
                 .overlay {
                     Circle()
