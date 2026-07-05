@@ -8,7 +8,7 @@
 import Foundation
 
 enum FeedbackEmail {
-    static let recipient = "philip8u+seenbox@gmail.com"
+    static let recipient = "philip@seenbox.app"
 
     static func makeURL(metadata: FeedbackMetadata = .current) -> URL? {
         var components = URLComponents()
