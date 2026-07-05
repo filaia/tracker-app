@@ -77,6 +77,8 @@ struct EpisodeView: View {
 }
 
 private struct EpisodeSelectionCheckmarkView: View {
+    @Environment(\.colorScheme) private var colorScheme
+
     let isSelected: Bool
     let action: () -> Void
 
@@ -84,19 +86,39 @@ private struct EpisodeSelectionCheckmarkView: View {
         HapticButton(action: action) {
             Image(systemName: "checkmark")
                 .font(.body.weight(.semibold))
-                .foregroundStyle(isSelected ? .white : .secondary)
+                .foregroundStyle(checkmarkColor)
                 .frame(width: 36, height: 36)
                 .background {
                     Circle()
-                        .fill(isSelected ? Color.black.opacity(0.88) : Color.gray.opacity(0.12))
+                        .fill(backgroundColor)
                 }
                 .overlay {
                     Circle()
-                        .strokeBorder(Color.gray.opacity(isSelected ? 0 : 0.18), lineWidth: 1)
+                        .strokeBorder(borderColor, lineWidth: 1)
                 }
                 .contentShape(Circle())
         }
         .buttonStyle(.plain)
+    }
+
+    private var checkmarkColor: Color {
+        isSelected ? .white : .secondary
+    }
+
+    private var backgroundColor: Color {
+        if isSelected {
+            colorScheme == .dark ? Color.white.opacity(0.12) : Color.black.opacity(0.88)
+        } else {
+            Color.gray.opacity(0.12)
+        }
+    }
+
+    private var borderColor: Color {
+        if isSelected {
+            colorScheme == .dark ? Color.white.opacity(0.18) : .clear
+        } else {
+            Color.gray.opacity(0.18)
+        }
     }
 }
 

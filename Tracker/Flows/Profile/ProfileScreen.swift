@@ -46,7 +46,12 @@ struct ProfileScreen: View {
                                 .font(.subheadline.weight(.medium))
                                 .foregroundStyle(.secondary)
                         } label: {
-                            Label(item.title, systemImage: item.iconSystemName)
+                            Label {
+                                Text(item.title)
+                            } icon: {
+                                Image(systemName: item.iconSystemName)
+                                    .foregroundStyle(.blue)
+                            }
                         }
                     }
                 }

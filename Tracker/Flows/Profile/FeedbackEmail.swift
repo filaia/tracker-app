@@ -15,7 +15,7 @@ enum FeedbackEmail {
         components.scheme = "mailto"
         components.path = recipient
         components.queryItems = [
-            URLQueryItem(name: "subject", value: "Tracker Feedback"),
+            URLQueryItem(name: "subject", value: "Seenbox Feedback"),
             URLQueryItem(name: "body", value: body(metadata: metadata))
         ]
         return components.url
