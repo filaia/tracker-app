@@ -139,7 +139,7 @@ private extension PersonDetailsScreen {
                 knownForCardContent(item)
             }
             .buttonStyle(.plain)
-        case .person:
+        case .person, .unknown:
             EmptyView()
         case .none:
             EmptyView()

@@ -161,6 +161,8 @@ private extension ExploreMapper {
             return .series(id: id)
         case .person:
             return .person(id: id)
+        case .unknown:
+            return nil
         }
     }
 
