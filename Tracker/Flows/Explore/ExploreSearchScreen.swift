@@ -55,7 +55,11 @@ struct ExploreSearchScreen: View {
 
     @ViewBuilder
     private var searchContent: some View {
-        if state.results.isEmpty, state.loadingState == .loaded {
+        if case .initialLoadError(let error) = state.loadingState {
+            errorText(error)
+                .font(.title3)
+                .frame(maxWidth: .infinity, minHeight: 320)
+        } else if state.results.isEmpty, state.loadingState == .loaded {
             ContentUnavailableView(
                 "No Results",
                 systemImage: "magnifyingglass",
@@ -127,20 +131,25 @@ struct ExploreSearchScreen: View {
                 .controlSize(.small)
                 .padding()
 
-        case .initialLoadError(let error):
-            Text(error)
-                .foregroundStyle(.red)
-                .font(.title3)
-                .padding()
+        case .initialLoadError:
+            EmptyView()
 
         case .loadMoreError(let error):
-            Text(error)
-                .foregroundStyle(.red)
+            errorText(error)
                 .padding()
                 .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
                 .shadow(radius: 5)
+                .padding(.horizontal)
                 .padding(.bottom)
         }
+    }
+
+    private func errorText(_ message: String) -> some View {
+        Text(message)
+            .foregroundStyle(.red)
+            .multilineTextAlignment(.center)
+            .lineLimit(nil)
+            .fixedSize(horizontal: false, vertical: true)
     }
 
     private func submitSearch() {
