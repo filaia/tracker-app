@@ -18,6 +18,7 @@ nonisolated struct TrackedMediaRecordRow: Hashable, Identifiable {
     var posterPath: String?
     var backdropPath: String?
     var releaseDate: Date?
+    var digitalReleaseDate: Date?
     var runtime: Int?
     var firstAirDate: Date?
     var lastAirDate: Date?

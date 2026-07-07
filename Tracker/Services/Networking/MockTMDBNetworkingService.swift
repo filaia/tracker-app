@@ -56,6 +56,17 @@ final class MockTMDBNetworkingService: NetworkingServiceProtocol {
         }
     }
 
+    func fetchMovieReleaseDates(id: Int) async throws -> TMDBMovieReleaseDatesResponse {
+        switch scenario {
+        case .success:
+            return TMDBMovieReleaseDatesResponse.example
+        case .failure(let error):
+            throw error
+        case .loading:
+            return await withUnsafeContinuation { _ in }
+        }
+    }
+
     func fetchSeriesDetails(id: Int) async throws -> TMDBSeriesDetailsResponse {
         switch scenario {
         case .success:

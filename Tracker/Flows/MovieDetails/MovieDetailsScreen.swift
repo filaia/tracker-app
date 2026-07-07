@@ -167,17 +167,19 @@ private extension MovieDetailsScreen {
             posterPath: nil,
             backdropPath: nil,
             releaseDateText: "2026-05-31",
+            digitalReleaseDate: nil,
             runtime: 120,
             statusText: "Released",
             genres: [],
             countries: [],
             productionCompanies: [],
-            heroMetadata: "2026 • Action • 120 min",
+            heroMetadata: "May 31, 2026 • Action • 120 min",
             headerImageURL: nil,
             trailerURL: nil,
             detailsItems: [
                 DetailItem(title: "Vote", value: "8.0"),
                 DetailItem(title: "Country", value: "United States"),
+                DetailItem(title: "Digital Release", value: "Jun 6, 2000"),
                 DetailItem(title: "Budget", value: "$100,000,000"),
                 DetailItem(title: "Revenue", value: "$300,000,000")
             ],
@@ -200,10 +202,31 @@ private extension MovieDetailsScreen {
 
         do {
             let response = try await networking.fetchMovieDetails(id: movieId)
-            tracking.updateMovieSnapshotIfFollowing(MovieTrackingSnapshotMapper().map(response))
-            state = .loaded(MovieDetailsMapper().map(response))
+            let digitalReleaseDate = await fetchDigitalReleaseDate(movieID: movieId)
+            tracking.updateMovieSnapshotIfFollowing(
+                MovieTrackingSnapshotMapper().map(
+                    response,
+                    digitalReleaseDate: digitalReleaseDate
+                )
+            )
+            state = .loaded(
+                MovieDetailsMapper().map(
+                    response,
+                    digitalReleaseDate: digitalReleaseDate
+                )
+            )
         } catch {
             state = .failed
+        }
+    }
+
+    func fetchDigitalReleaseDate(movieID: Int) async -> Date? {
+        do {
+            let response = try await networking.fetchMovieReleaseDates(id: movieID)
+            return MovieDigitalReleaseDateResolver().digitalReleaseDate(from: response)
+        } catch {
+            debugPrint("Failed to fetch movie release dates \(movieID): \(error)")
+            return nil
         }
     }
 
@@ -339,6 +362,8 @@ private extension MovieDetails {
         let availability = MovieAvailabilityPolicy().availability(
             status: statusText,
             releaseDate: releaseDate,
+            digitalReleaseDate: digitalReleaseDate,
+            preference: MovieAvailabilityPreference.current,
             now: now
         )
 
@@ -348,6 +373,7 @@ private extension MovieDetails {
             posterPath: posterPath,
             backdropPath: backdropPath,
             releaseDate: releaseDate,
+            digitalReleaseDate: digitalReleaseDate,
             runtime: runtime,
             tmdbStatus: statusText,
             availability: availability,

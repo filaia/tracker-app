@@ -249,6 +249,16 @@ enum TrackingDatabase {
             .execute(db)
         }
 
+        migrator.registerMigration("Add movie digital release date") { db in
+            try #sql(
+                """
+                ALTER TABLE "trackedMedia"
+                ADD COLUMN "digitalReleaseDate" TEXT
+                """
+            )
+            .execute(db)
+        }
+
         try migrator.migrate(database)
     }
 }

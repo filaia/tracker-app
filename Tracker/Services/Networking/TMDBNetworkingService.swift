@@ -68,6 +68,12 @@ final class TMDBNetworkingService: NetworkingServiceProtocol {
                         type: TMDBMovieDetailsResponse.self)
     }
 
+    func fetchMovieReleaseDates(id: Int) async throws -> TMDBMovieReleaseDatesResponse {
+        try await fetch(endpoint: MovieReleaseDatesEndpoint(id: id,
+                                                            appKey: appKey),
+                        type: TMDBMovieReleaseDatesResponse.self)
+    }
+
     func fetchSeriesDetails(id: Int) async throws -> TMDBSeriesDetailsResponse {
         try await fetch(endpoint: SeriesDetailsEndpoint(id: id,
                                                         appKey: appKey),

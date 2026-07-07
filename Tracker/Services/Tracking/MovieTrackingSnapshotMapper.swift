@@ -20,11 +20,17 @@ struct MovieTrackingSnapshotMapper {
         self.refreshInterval = refreshInterval
     }
 
-    func map(_ response: TMDBMovieDetailsResponse, now: Date = Date()) -> TrackedMovieSnapshot {
+    func map(
+        _ response: TMDBMovieDetailsResponse,
+        digitalReleaseDate: Date? = nil,
+        now: Date = Date()
+    ) -> TrackedMovieSnapshot {
         let releaseDate = dateParser.date(from: response.releaseDate)
         let availability = availabilityPolicy.availability(
             status: response.status,
             releaseDate: releaseDate,
+            digitalReleaseDate: digitalReleaseDate,
+            preference: MovieAvailabilityPreference.current,
             now: now
         )
 
@@ -34,6 +40,7 @@ struct MovieTrackingSnapshotMapper {
             posterPath: response.posterPath,
             backdropPath: response.backdropPath,
             releaseDate: releaseDate,
+            digitalReleaseDate: digitalReleaseDate,
             runtime: response.runtime,
             tmdbStatus: response.status.nonEmptyValue,
             availability: availability,

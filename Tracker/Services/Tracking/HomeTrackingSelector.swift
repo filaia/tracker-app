@@ -23,23 +23,23 @@ struct HomeTrackingSelector {
             .map { SeriesProgressProjector(calendar: calendar).homeItem(record: $0, now: now) }
 
         return HomeTrackingSnapshot(
-            upcomingMovies: upcomingMovies(records: visibleMovieRecords),
+            upcomingMovies: upcomingMovies(records: visibleMovieRecords, now: now),
             upcomingSeries: upcomingSeries(items: seriesItems),
-            availableMovies: availableMovies(records: visibleMovieRecords),
+            availableMovies: availableMovies(records: visibleMovieRecords, now: now),
             availableSeries: availableSeries(items: seriesItems)
         )
     }
 
-    private func upcomingMovies(records: [TrackedMovieRecord]) -> [TrackedMovieRecord] {
+    private func upcomingMovies(records: [TrackedMovieRecord], now: Date) -> [TrackedMovieRecord] {
         records
-            .filter(isUpcoming)
-            .sorted(by: isUpcomingMovieOrderedChronologically)
+            .filter { isUpcoming($0, now: now) }
+            .sorted { isUpcomingMovieOrderedChronologically($0, $1, now: now) }
     }
 
-    private func availableMovies(records: [TrackedMovieRecord]) -> [TrackedMovieRecord] {
+    private func availableMovies(records: [TrackedMovieRecord], now: Date) -> [TrackedMovieRecord] {
         records
             .filter { record in
-                record.snapshot.availability.isVisibleInAvailable && !record.isWatched
+                availability(for: record.snapshot, now: now).isVisibleInAvailable && !record.isWatched
             }
             .sorted { $0.snapshot.title < $1.snapshot.title }
     }
@@ -69,24 +69,37 @@ struct HomeTrackingSelector {
         }
     }
 
-    private func isUpcoming(_ record: TrackedMovieRecord) -> Bool {
+    private func isUpcoming(_ record: TrackedMovieRecord, now: Date) -> Bool {
         guard !record.isWatched else {
             return false
         }
 
-        return record.snapshot.availability.releaseDate != nil
+        return availability(for: record.snapshot, now: now).releaseDate != nil
     }
 
     private func isUpcomingMovieOrderedChronologically(
         _ lhs: TrackedMovieRecord,
-        _ rhs: TrackedMovieRecord
+        _ rhs: TrackedMovieRecord,
+        now: Date
     ) -> Bool {
-        if lhs.snapshot.releaseDate != rhs.snapshot.releaseDate {
-            return (lhs.snapshot.releaseDate ?? .distantFuture)
-                < (rhs.snapshot.releaseDate ?? .distantFuture)
+        let lhsDate = availability(for: lhs.snapshot, now: now).releaseDate
+        let rhsDate = availability(for: rhs.snapshot, now: now).releaseDate
+
+        if lhsDate != rhsDate {
+            return (lhsDate ?? .distantFuture) < (rhsDate ?? .distantFuture)
         }
 
         return lhs.snapshot.title < rhs.snapshot.title
+    }
+
+    private func availability(for snapshot: TrackedMovieSnapshot, now: Date) -> ReleaseAvailability {
+        MovieAvailabilityPolicy(calendar: calendar).availability(
+            status: snapshot.tmdbStatus,
+            releaseDate: snapshot.releaseDate,
+            digitalReleaseDate: snapshot.digitalReleaseDate,
+            preference: MovieAvailabilityPreference.current,
+            now: now
+        )
     }
 
     private func isUpcomingSeriesOrderedChronologically(

@@ -14,12 +14,26 @@ struct SettingsScreen: View {
     @Environment(CloudSyncCoordinator.self) private var cloudSyncCoordinator
     @Environment(SyncEngine.self) private var syncEngine
     @Environment(SQLiteTrackingRepository.self) private var tracking
+    @AppStorage(MovieAvailabilityPreference.storageKey) private var movieAvailabilityPreference = MovieAvailabilityPreference.theatrical.rawValue
     @State private var presentedAlert: SettingsAlert?
 
     var body: some View {
         Form {
             Section("Notifications") {
                 NotificationComingSoonRow()
+            }
+
+            Section {
+                Picker("Movie Availability", selection: $movieAvailabilityPreference) {
+                    ForEach(MovieAvailabilityPreference.allCases) { preference in
+                        Text(preference.title)
+                            .tag(preference.rawValue)
+                    }
+                }
+            } header: {
+                Text("Availability")
+            } footer: {
+                Text("Digital release dates use your device region.")
             }
 
             Section {

@@ -177,7 +177,7 @@ private extension SeriesDetailsMapper {
         var parts: [String] = []
 
         if let firstAirDate = response.firstAirDate.nonEmptyValue {
-            parts.append(String(firstAirDate.prefix(4)))
+            parts.append(firstAirDateText(for: dateParser.date(from: firstAirDate)) ?? firstAirDate)
         }
 
         if let genre = primaryGenre(from: response.genres) {
@@ -214,6 +214,10 @@ private extension SeriesDetailsMapper {
         default:
             return nil
         }
+    }
+
+    func firstAirDateText(for date: Date?) -> String? {
+        date?.formatted(date: .abbreviated, time: .omitted)
     }
 
     func detailsItems(from response: TMDBSeriesDetailsResponse) -> [DetailItem] {

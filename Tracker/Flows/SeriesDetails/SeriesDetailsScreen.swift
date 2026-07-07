@@ -242,7 +242,7 @@ private extension SeriesDetailsScreen {
             genres: [],
             countries: [],
             productionCompanies: [],
-            heroMetadata: "2026 • Drama • 3 seasons",
+            heroMetadata: "May 31, 2026 • Drama • 3 seasons",
             headerImageURL: nil,
             trailerURL: nil,
             detailsItems: [

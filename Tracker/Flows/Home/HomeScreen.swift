@@ -12,6 +12,7 @@ struct HomeScreen: View {
     @Environment(SQLiteTrackingRepository.self) private var tracking
     @Environment(CloudRestoreCoordinator.self) private var cloudRestoreCoordinator
 
+    @AppStorage(MovieAvailabilityPreference.storageKey) private var movieAvailabilityPreference = MovieAvailabilityPreference.theatrical.rawValue
     @State private var selectedMovie: SelectedMovie?
     @State private var selectedSeries: SelectedSeries?
     @State private var isUpcomingDetailsPresented = false
@@ -19,6 +20,7 @@ struct HomeScreen: View {
     private let imageURLBuilder = TMDBImageURLBuilder()
 
     var body: some View {
+        let _ = movieAvailabilityPreference
         let snapshot = tracking.homeSnapshot()
 
         Group {
@@ -98,18 +100,24 @@ private extension HomeScreen {
     }
 
     func upcomingItems(_ snapshot: HomeTrackingSnapshot) -> [UpcomingHomeItem] {
-        let movies = snapshot.upcomingMovies.map { movie in
-            UpcomingHomeItem(
+        let movies: [UpcomingHomeItem] = snapshot.upcomingMovies.map { movie -> UpcomingHomeItem in
+            let effectiveReleaseDate = MovieAvailabilityPolicy().effectiveReleaseDate(
+                theatricalReleaseDate: movie.snapshot.releaseDate,
+                digitalReleaseDate: movie.snapshot.digitalReleaseDate,
+                preference: MovieAvailabilityPreference.current
+            )
+
+            return UpcomingHomeItem(
                 id: movie.id.id,
                 title: movie.snapshot.title,
                 imageURL: imageURL(for: movie),
                 metadata: metadata(for: movie),
-                date: movie.snapshot.releaseDate,
+                date: effectiveReleaseDate,
                 mediaID: movie.id
             )
         }
-        let series = snapshot.upcomingSeries.map { series in
-            UpcomingHomeItem(
+        let series: [UpcomingHomeItem] = snapshot.upcomingSeries.map { series -> UpcomingHomeItem in
+            return UpcomingHomeItem(
                 id: series.id.id,
                 title: series.title,
                 imageURL: imageURL(for: series),
@@ -218,8 +226,13 @@ private extension HomeScreen {
 
     func metadata(for record: TrackedMovieRecord) -> String? {
         var components = ["Movie"]
+        let effectiveReleaseDate = MovieAvailabilityPolicy().effectiveReleaseDate(
+            theatricalReleaseDate: record.snapshot.releaseDate,
+            digitalReleaseDate: record.snapshot.digitalReleaseDate,
+            preference: MovieAvailabilityPreference.current
+        )
 
-        if let year = record.snapshot.releaseDate.map({ Calendar.current.component(.year, from: $0) }) {
+        if let year = effectiveReleaseDate.map({ Calendar.current.component(.year, from: $0) }) {
             components.append(String(year))
         }
 

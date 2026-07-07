@@ -64,6 +64,7 @@ struct TrackedMovieSnapshot: Hashable, Identifiable, Sendable {
     var posterPath: String?
     var backdropPath: String?
     var releaseDate: Date?
+    var digitalReleaseDate: Date?
     var runtime: Int?
     var tmdbStatus: String?
     var availability: ReleaseAvailability
@@ -78,6 +79,7 @@ struct TrackedMovieSnapshot: Hashable, Identifiable, Sendable {
          posterPath: String?,
          backdropPath: String?,
          releaseDate: Date?,
+         digitalReleaseDate: Date? = nil,
          runtime: Int?,
          tmdbStatus: String?,
          availability: ReleaseAvailability,
@@ -91,6 +93,7 @@ struct TrackedMovieSnapshot: Hashable, Identifiable, Sendable {
         self.posterPath = posterPath
         self.backdropPath = backdropPath
         self.releaseDate = releaseDate
+        self.digitalReleaseDate = digitalReleaseDate
         self.runtime = runtime
         self.tmdbStatus = tmdbStatus
         self.availability = availability

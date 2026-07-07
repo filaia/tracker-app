@@ -16,6 +16,7 @@ protocol NetworkingServiceProtocol {
     func discoverMovies(genreIDs: [Int], page: Int) async throws -> TMDBDiscoveryResponse
     func discoverTVs(genreIDs: [Int], page: Int) async throws -> TMDBDiscoveryResponse
     func fetchMovieDetails(id: Int) async throws -> TMDBMovieDetailsResponse
+    func fetchMovieReleaseDates(id: Int) async throws -> TMDBMovieReleaseDatesResponse
     func fetchSeriesDetails(id: Int) async throws -> TMDBSeriesDetailsResponse
     func fetchSeriesSeasonDetails(seriesId: Int, seasonNumber: Int) async throws -> TMDBSeriesSeasonsDetailsResponse
     func fetchPersonDetails(id: Int) async throws -> TMDBPersonDetailsResponse
@@ -61,6 +62,10 @@ final class NetworkingManager {
     
     func fetchMovieDetails(id: Int) async throws -> TMDBMovieDetailsResponse {
         try await service.fetchMovieDetails(id: id)
+    }
+
+    func fetchMovieReleaseDates(id: Int) async throws -> TMDBMovieReleaseDatesResponse {
+        try await service.fetchMovieReleaseDates(id: id)
     }
 
     func fetchSeriesDetails(id: Int) async throws -> TMDBSeriesDetailsResponse {

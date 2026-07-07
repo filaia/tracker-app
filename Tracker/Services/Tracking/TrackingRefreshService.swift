@@ -48,9 +48,27 @@ struct TrackingRefreshService {
     private func refresh(_ record: TrackedMovieRecord, now: Date) async {
         do {
             let response = try await networking.fetchMovieDetails(id: record.id.tmdbID)
-            repository.updateMovieSnapshotIfFollowing(movieMapper.map(response, now: now), now: now)
+            let digitalReleaseDate = await fetchDigitalReleaseDate(movieID: record.id.tmdbID)
+            repository.updateMovieSnapshotIfFollowing(
+                movieMapper.map(
+                    response,
+                    digitalReleaseDate: digitalReleaseDate,
+                    now: now
+                ),
+                now: now
+            )
         } catch {
             debugPrint("Failed to refresh tracked movie \(record.id.tmdbID): \(error)")
+        }
+    }
+
+    private func fetchDigitalReleaseDate(movieID: Int) async -> Date? {
+        do {
+            let response = try await networking.fetchMovieReleaseDates(id: movieID)
+            return MovieDigitalReleaseDateResolver().digitalReleaseDate(from: response)
+        } catch {
+            debugPrint("Failed to refresh movie release dates \(movieID): \(error)")
+            return nil
         }
     }
 

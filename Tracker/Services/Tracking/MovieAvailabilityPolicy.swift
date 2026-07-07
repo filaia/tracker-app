@@ -14,12 +14,22 @@ struct MovieAvailabilityPolicy {
         self.calendar = calendar
     }
 
-    func availability(status: String?, releaseDate: Date?, now: Date) -> ReleaseAvailability {
+    func availability(
+        status: String?,
+        releaseDate: Date?,
+        digitalReleaseDate: Date? = nil,
+        preference: MovieAvailabilityPreference = .theatrical,
+        now: Date
+    ) -> ReleaseAvailability {
         if isCancelled(status) {
             return .cancelled
         }
 
-        guard let releaseDate else {
+        guard let releaseDate = effectiveReleaseDate(
+            theatricalReleaseDate: releaseDate,
+            digitalReleaseDate: digitalReleaseDate,
+            preference: preference
+        ) else {
             return normalized(status) == nil ? .unknown : .unreleasedUnknownDate
         }
 
@@ -32,6 +42,19 @@ struct MovieAvailabilityPolicy {
         }
 
         return .available
+    }
+
+    func effectiveReleaseDate(
+        theatricalReleaseDate: Date?,
+        digitalReleaseDate: Date?,
+        preference: MovieAvailabilityPreference
+    ) -> Date? {
+        switch preference {
+        case .theatrical:
+            theatricalReleaseDate
+        case .digital:
+            digitalReleaseDate ?? theatricalReleaseDate
+        }
     }
 
     private func isCancelled(_ status: String?) -> Bool {

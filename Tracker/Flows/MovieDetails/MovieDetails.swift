@@ -15,6 +15,7 @@ struct MovieDetails {
     let posterPath: String?
     let backdropPath: String?
     let releaseDateText: String?
+    let digitalReleaseDate: Date?
     let runtime: Int?
     let statusText: String?
     let genres: [TrackedGenreMetadata]
@@ -67,7 +68,7 @@ struct MovieDetailsMapper {
         self.moneyFormatter = moneyFormatter
     }
 
-    func map(_ response: TMDBMovieDetailsResponse) -> MovieDetails {
+    func map(_ response: TMDBMovieDetailsResponse, digitalReleaseDate: Date? = nil) -> MovieDetails {
         MovieDetails(
             id: response.id,
             title: title(from: response),
@@ -76,6 +77,7 @@ struct MovieDetailsMapper {
             posterPath: response.posterPath,
             backdropPath: response.backdropPath,
             releaseDateText: response.releaseDate.nonEmptyValue,
+            digitalReleaseDate: digitalReleaseDate,
             runtime: response.runtime,
             statusText: response.status.nonEmptyValue,
             genres: genres(from: response),
@@ -84,7 +86,7 @@ struct MovieDetailsMapper {
             heroMetadata: heroMetadata(from: response),
             headerImageURL: imageURLBuilder.url(path: response.backdropPath, width: .backdrop),
             trailerURL: response.videos?.preferredTrailerURL,
-            detailsItems: detailsItems(from: response),
+            detailsItems: detailsItems(from: response, digitalReleaseDate: digitalReleaseDate),
             cast: cast(from: response),
             crew: crew(from: response),
             recommendedMovies: recommendedMovies(from: response)
@@ -97,14 +99,17 @@ private extension MovieDetailsMapper {
         response.title ?? response.originalTitle ?? "Untitled"
     }
 
-    func detailsItems(from response: TMDBMovieDetailsResponse) -> [DetailItem] {
-        [
+    func detailsItems(from response: TMDBMovieDetailsResponse, digitalReleaseDate: Date?) -> [DetailItem] {
+        let releaseDate = TMDBDateParser().date(from: response.releaseDate)
+        let items: [(title: String, value: String?)] = [
             ("Vote", voteAverageText(for: response.voteAverage)),
             ("Country", country(for: response)),
+            ("Digital Release", distinctDigitalReleaseDateText(digitalReleaseDate, releaseDate: releaseDate)),
             ("Budget", moneyFormatter.string(for: response.budget)),
             ("Revenue", moneyFormatter.string(for: response.revenue))
         ]
-        .compactMap { title, value in
+
+        return items.compactMap { title, value in
             guard let value else { return nil }
             return DetailItem(title: title, value: value)
         }
@@ -114,7 +119,7 @@ private extension MovieDetailsMapper {
         var parts: [String] = []
 
         if let releaseDate = response.releaseDate.nonEmptyValue {
-            parts.append(String(releaseDate.prefix(4)))
+            parts.append(releaseDateText(for: TMDBDateParser().date(from: releaseDate)) ?? releaseDate)
         }
 
         if let genre = primaryGenre(from: response.genres) {
@@ -157,6 +162,23 @@ private extension MovieDetailsMapper {
     func voteAverageText(for voteAverage: Double?) -> String? {
         guard let voteAverage, voteAverage > 0 else { return nil }
         return voteAverage.formatted(.number.precision(.fractionLength(1)))
+    }
+
+    func releaseDateText(for date: Date?) -> String? {
+        date?.formatted(date: .abbreviated, time: .omitted)
+    }
+
+    func distinctDigitalReleaseDateText(_ digitalReleaseDate: Date?, releaseDate: Date?) -> String? {
+        guard let digitalReleaseDate else {
+            return nil
+        }
+
+        if let releaseDate,
+           Calendar.current.isDate(digitalReleaseDate, inSameDayAs: releaseDate) {
+            return nil
+        }
+
+        return releaseDateText(for: digitalReleaseDate)
     }
 
     func country(for response: TMDBMovieDetailsResponse) -> String? {

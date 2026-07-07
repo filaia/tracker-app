@@ -59,7 +59,13 @@ private extension UpcomingDetailsScreen {
 
     var movieItems: [UpcomingDetailItem] {
         snapshot.upcomingMovies.compactMap { movie in
-            guard let releaseDate = movie.snapshot.releaseDate else {
+            let releaseDate = MovieAvailabilityPolicy().effectiveReleaseDate(
+                theatricalReleaseDate: movie.snapshot.releaseDate,
+                digitalReleaseDate: movie.snapshot.digitalReleaseDate,
+                preference: MovieAvailabilityPreference.current
+            )
+
+            guard let releaseDate else {
                 return nil
             }
 

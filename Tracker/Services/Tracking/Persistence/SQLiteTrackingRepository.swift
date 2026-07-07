@@ -409,6 +409,7 @@ final class SQLiteTrackingRepository: TrackingRepositoryProtocol {
                                 posterPath: row.posterPath,
                                 backdropPath: row.backdropPath,
                                 releaseDate: row.releaseDate,
+                                digitalReleaseDate: row.digitalReleaseDate,
                                 runtime: row.runtime,
                                 tmdbStatus: row.tmdbStatus,
                                 availability: record.snapshot.availability,
@@ -626,9 +627,16 @@ private extension SQLiteTrackingRepository {
 
 private extension TrackedMovieRecord {
     init?(row: TrackedMediaRecordRow) {
+        let availabilityPolicy = MovieAvailabilityPolicy()
+        let effectiveReleaseDate = availabilityPolicy.effectiveReleaseDate(
+            theatricalReleaseDate: row.releaseDate,
+            digitalReleaseDate: row.digitalReleaseDate,
+            preference: MovieAvailabilityPreference.current
+        )
+
         guard row.kind == TrackedMediaKind.movie.rawValue,
               let availabilityValue = row.availability,
-              let availability = ReleaseAvailability(storageValue: availabilityValue, releaseDate: row.releaseDate),
+              let availability = ReleaseAvailability(storageValue: availabilityValue, releaseDate: effectiveReleaseDate),
               let watchStateValue = row.watchState,
               let watchState = WatchState(rawValue: watchStateValue) else {
             return nil
@@ -640,6 +648,7 @@ private extension TrackedMovieRecord {
             posterPath: row.posterPath,
             backdropPath: row.backdropPath,
             releaseDate: row.releaseDate,
+            digitalReleaseDate: row.digitalReleaseDate,
             runtime: row.runtime,
             tmdbStatus: row.tmdbStatus,
             availability: availability,
@@ -722,6 +731,7 @@ private extension TrackedMediaRecordRow {
         posterPath = record.snapshot.posterPath
         backdropPath = record.snapshot.backdropPath
         releaseDate = record.snapshot.releaseDate
+        digitalReleaseDate = record.snapshot.digitalReleaseDate
         runtime = record.snapshot.runtime
         firstAirDate = nil
         lastAirDate = nil
@@ -750,6 +760,7 @@ private extension TrackedMediaRecordRow {
         posterPath = record.snapshot.posterPath
         backdropPath = record.snapshot.backdropPath
         releaseDate = nil
+        digitalReleaseDate = nil
         runtime = nil
         firstAirDate = record.snapshot.firstAirDate
         lastAirDate = record.snapshot.lastAirDate
