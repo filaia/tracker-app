@@ -34,6 +34,8 @@ struct MovieTrackingSnapshotMapper {
             now: now
         )
 
+        let mediaID = TrackedMediaID.movie(response.id)
+
         return TrackedMovieSnapshot(
             tmdbID: response.id,
             title: response.title ?? response.originalTitle ?? "Untitled",
@@ -44,8 +46,49 @@ struct MovieTrackingSnapshotMapper {
             runtime: response.runtime,
             tmdbStatus: response.status.nonEmptyValue,
             availability: availability,
+            genres: genres(from: response, mediaID: mediaID),
+            countries: countries(from: response, mediaID: mediaID),
+            productionCompanies: productionCompanies(from: response, mediaID: mediaID),
             lastRefreshedAt: now,
             nextRefreshAt: now.addingTimeInterval(refreshInterval)
         )
+    }
+
+    private func genres(from response: TMDBMovieDetailsResponse,
+                        mediaID: TrackedMediaID) -> [TrackedGenreMetadata] {
+        response.genres?.map {
+            TrackedGenreMetadata(mediaID: mediaID, genreID: $0.id, name: $0.name)
+        } ?? []
+    }
+
+    private func countries(from response: TMDBMovieDetailsResponse,
+                           mediaID: TrackedMediaID) -> [TrackedCountryMetadata] {
+        if let countries = response.productionCountries?.compactMap({ country -> TrackedCountryMetadata? in
+            guard let code = country.iso31661, !code.isEmpty else {
+                return nil
+            }
+
+            let name = country.name.nonEmptyValue ?? code
+            return TrackedCountryMetadata(mediaID: mediaID, countryCode: code, name: name)
+        }), !countries.isEmpty {
+            return countries
+        }
+
+        return response.originCountry?.map {
+            TrackedCountryMetadata(mediaID: mediaID, countryCode: $0, name: $0)
+        } ?? []
+    }
+
+    private func productionCompanies(from response: TMDBMovieDetailsResponse,
+                                     mediaID: TrackedMediaID) -> [TrackedProductionCompanyMetadata] {
+        response.productionCompanies?.map {
+            TrackedProductionCompanyMetadata(
+                mediaID: mediaID,
+                productionCompanyID: $0.id,
+                name: $0.name,
+                logoPath: $0.logoPath,
+                originCountry: $0.originCountry
+            )
+        } ?? []
     }
 }

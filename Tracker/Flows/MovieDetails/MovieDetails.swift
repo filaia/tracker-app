@@ -84,7 +84,10 @@ struct MovieDetailsMapper {
             countries: countries(from: response),
             productionCompanies: productionCompanies(from: response),
             heroMetadata: heroMetadata(from: response),
-            headerImageURL: imageURLBuilder.url(path: response.backdropPath, width: .backdrop),
+            headerImageURL: imageURLBuilder.url(
+                path: response.backdropPath ?? response.posterPath,
+                width: .backdrop
+            ),
             trailerURL: response.videos?.preferredTrailerURL,
             detailsItems: detailsItems(from: response, digitalReleaseDate: digitalReleaseDate),
             cast: cast(from: response),

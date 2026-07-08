@@ -20,16 +20,24 @@ struct UpcomingDetailsScreen: View {
 
     var body: some View {
         ScrollView {
-            LazyVStack(spacing: 20) {
-                ForEach(upcomingItems) { item in
-                    MediaListCard(
-                        imageURL: item.imageURL,
-                        title: item.title,
-                        metadata: item.metadata,
-                        badge: item.detailText,
-                        placeholderSystemImage: item.mediaID.kind == .movie ? "film" : "sparkles.tv"
-                    ) {
-                        openDetails(for: item)
+            LazyVStack(alignment: .leading, spacing: 28) {
+                ForEach(upcomingGroups) { group in
+                    VStack(alignment: .leading, spacing: 12) {
+                        UpcomingDaySectionHeader(group: group)
+
+                        LazyVStack(spacing: 16) {
+                            ForEach(group.items) { item in
+                                MediaListCard(
+                                    imageURL: item.imageURL,
+                                    title: item.title,
+                                    metadata: item.metadata,
+                                    badge: nil,
+                                    placeholderSystemImage: item.mediaID.kind == .movie ? "film" : "sparkles.tv"
+                                ) {
+                                    openDetails(for: item)
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -47,34 +55,35 @@ struct UpcomingDetailsScreen: View {
 }
 
 private extension UpcomingDetailsScreen {
-    var upcomingItems: [UpcomingDetailItem] {
-        (movieItems + seriesEpisodeItems).sorted {
-            if $0.date == $1.date {
-                return $0.title < $1.title
+    var upcomingGroups: [UpcomingDayGroup] {
+        Dictionary(grouping: upcomingItems, by: \.day)
+            .map { day, items in
+                UpcomingDayGroup(
+                    day: day,
+                    countdownText: countdownText(for: day, itemCount: items.count),
+                    items: items.sorted(by: isUpcomingItemOrdered)
+                )
             }
+            .sorted(by: isUpcomingGroupOrdered)
+    }
 
-            return $0.date < $1.date
-        }
+    var upcomingItems: [UpcomingDetailItem] {
+        (movieItems + seriesEpisodeItems).sorted(by: isUpcomingItemOrdered)
     }
 
     var movieItems: [UpcomingDetailItem] {
-        snapshot.upcomingMovies.compactMap { movie in
+        snapshot.upcomingMovies.map { movie in
             let releaseDate = MovieAvailabilityPolicy().effectiveReleaseDate(
                 theatricalReleaseDate: movie.snapshot.releaseDate,
                 digitalReleaseDate: movie.snapshot.digitalReleaseDate,
                 preference: MovieAvailabilityPreference.current
             )
 
-            guard let releaseDate else {
-                return nil
-            }
-
             return UpcomingDetailItem(
                 id: "movie-\(movie.id.tmdbID)",
                 title: movie.snapshot.title,
-                metadata: "Movie",
+                metadata: metadata(for: movie),
                 date: releaseDate,
-                detailText: releaseDateText(for: releaseDate),
                 imageURL: imageURL(for: movie),
                 mediaID: movie.id
             )
@@ -91,9 +100,8 @@ private extension UpcomingDetailsScreen {
                 UpcomingDetailItem(
                     id: "series-\(series.id.tmdbID)-episode-\(episode.id)",
                     title: series.title,
-                    metadata: "\(episode.episodeCode) • \(episode.title)",
-                    date: episode.airDate ?? .distantFuture,
-                    detailText: episodeDateText(for: episode),
+                    metadata: metadata(for: episode, in: series),
+                    date: episode.airDate,
                     imageURL: imageURL(for: series),
                     mediaID: series.id
                 )
@@ -102,8 +110,7 @@ private extension UpcomingDetailsScreen {
     }
 
     func nextEpisodeItems(for series: SeriesHomeItem) -> [UpcomingDetailItem] {
-        guard let episode = series.nextUpcomingEpisode,
-              let airDate = episode.airDate else {
+        guard let episode = series.nextUpcomingEpisode else {
             return []
         }
 
@@ -111,9 +118,8 @@ private extension UpcomingDetailsScreen {
             UpcomingDetailItem(
                 id: "series-\(series.id.tmdbID)-episode-\(episode.id)",
                 title: series.title,
-                metadata: "\(episode.episodeCode) • \(episode.title)",
-                date: airDate,
-                detailText: episodeDateText(for: episode),
+                metadata: metadata(for: episode, in: series),
+                date: episode.airDate,
                 imageURL: imageURL(for: series),
                 mediaID: series.id
             )
@@ -163,16 +169,58 @@ private extension UpcomingDetailsScreen {
         }
     }
 
-    func releaseDateText(for date: Date) -> String {
-        "\(date.formatted(date: .abbreviated, time: .omitted)) • \(daysUntilText(for: date))"
+    func isUpcomingGroupOrdered(_ lhs: UpcomingDayGroup, _ rhs: UpcomingDayGroup) -> Bool {
+        switch (lhs.day, rhs.day) {
+        case let (lhsDay?, rhsDay?):
+            return lhsDay < rhsDay
+        case (_?, nil):
+            return true
+        case (nil, _?):
+            return false
+        case (nil, nil):
+            return false
+        }
     }
 
-    func episodeDateText(for episode: TrackedEpisodeMetadata) -> String {
-        guard let airDate = episode.airDate else {
-            return "Date to be announced"
+    func isUpcomingItemOrdered(_ lhs: UpcomingDetailItem, _ rhs: UpcomingDetailItem) -> Bool {
+        switch (lhs.date, rhs.date) {
+        case let (lhsDate?, rhsDate?) where lhsDate != rhsDate:
+            return lhsDate < rhsDate
+        case (_?, nil):
+            return true
+        case (nil, _?):
+            return false
+        default:
+            return lhs.title < rhs.title
+        }
+    }
+
+    func countdownText(for day: Date?, itemCount: Int) -> String {
+        guard let day else {
+            return itemCount == 1 ? "Date TBA" : "\(itemCount) releases"
         }
 
-        return "\(airDate.formatted(date: .abbreviated, time: .omitted)) • \(daysUntilText(for: airDate))"
+        return daysUntilText(for: day)
+    }
+
+    func metadata(for record: TrackedMovieRecord) -> String {
+        var components = ["Movie"]
+
+        if let genre = record.snapshot.genres.first?.name, !genre.isEmpty {
+            components.append(genre)
+        }
+
+        return components.joined(separator: " • ")
+    }
+
+    func metadata(for episode: TrackedEpisodeMetadata, in series: SeriesHomeItem) -> String {
+        var components = [episode.episodeCode, episode.title]
+
+        if let genre = series.genres.first?.name, !genre.isEmpty {
+            components.append(genre)
+        }
+
+        return components.joined(separator: " • ")
     }
 
     func daysUntilText(for date: Date) -> String {
@@ -204,14 +252,68 @@ private extension UpcomingDetailsScreen {
     }
 }
 
+private struct UpcomingDayGroup: Identifiable, Hashable {
+    let day: Date?
+    let countdownText: String
+    let items: [UpcomingDetailItem]
+
+    var id: String {
+        day.map { String($0.timeIntervalSinceReferenceDate) } ?? "date-tba"
+    }
+
+    var title: String {
+        guard let day else {
+            return "Date to be announced"
+        }
+
+        return day.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated))
+    }
+
+    var subtitle: String? {
+        guard let day else {
+            return nil
+        }
+
+        return day.formatted(.dateTime.year())
+    }
+}
+
+private struct UpcomingDaySectionHeader: View {
+    let group: UpcomingDayGroup
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 10) {
+            Text(group.title)
+                .font(.title3.weight(.bold))
+                .foregroundStyle(.primary)
+
+            if let subtitle = group.subtitle {
+                Text(subtitle)
+                    .font(.subheadline.weight(.medium))
+                    .foregroundStyle(.secondary)
+            }
+
+            Spacer(minLength: 12)
+
+            Text(group.countdownText)
+                .font(.subheadline.weight(.medium))
+                .foregroundStyle(.secondary)
+        }
+        .padding(.horizontal, 2)
+    }
+}
+
 private struct UpcomingDetailItem: Identifiable, Hashable {
     let id: String
     let title: String
     let metadata: String
-    let date: Date
-    let detailText: String
+    let date: Date?
     let imageURL: URL?
     let mediaID: TrackedMediaID
+
+    var day: Date? {
+        date.map { Calendar.current.startOfDay(for: $0) }
+    }
 }
 
 private struct UpcomingSelectedMovie: Identifiable, Hashable {

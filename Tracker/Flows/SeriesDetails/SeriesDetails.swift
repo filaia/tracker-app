@@ -157,7 +157,10 @@ struct SeriesDetailsMapper {
             countries: countries(from: response),
             productionCompanies: productionCompanies(from: response),
             heroMetadata: heroMetadata(from: response),
-            headerImageURL: imageURLBuilder.url(path: response.backdropPath, width: .backdrop),
+            headerImageURL: imageURLBuilder.url(
+                path: response.backdropPath ?? response.posterPath,
+                width: .backdrop
+            ),
             trailerURL: response.videos?.preferredTrailerURL,
             detailsItems: detailsItems(from: response),
             cast: cast(from: response),
