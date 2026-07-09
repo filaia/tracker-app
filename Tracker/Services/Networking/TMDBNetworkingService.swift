@@ -48,15 +48,19 @@ final class TMDBNetworkingService: NetworkingServiceProtocol {
                         type: TMDBTrendingAllResponse.self)
     }
 
-    func discoverMovies(genreIDs: [Int], page: Int) async throws -> TMDBDiscoveryResponse {
+    func discoverMovies(genreIDs: [Int], page: Int, watchProviderID: Int?, watchRegion: String) async throws -> TMDBDiscoveryResponse {
         try await fetch(endpoint: DiscoverMoviesEndpoint(genreIDs: genreIDs,
+                                                         watchProviderID: watchProviderID,
+                                                         watchRegion: watchRegion,
                                                          page: page,
                                                          appKey: appKey),
                         type: TMDBDiscoveryResponse.self)
     }
 
-    func discoverTVs(genreIDs: [Int], page: Int) async throws -> TMDBDiscoveryResponse {
+    func discoverTVs(genreIDs: [Int], page: Int, watchProviderID: Int?, watchRegion: String) async throws -> TMDBDiscoveryResponse {
         try await fetch(endpoint: DiscoverTVsEndpoint(genreIDs: genreIDs,
+                                                      watchProviderID: watchProviderID,
+                                                      watchRegion: watchRegion,
                                                       page: page,
                                                       appKey: appKey),
                         type: TMDBDiscoveryResponse.self)

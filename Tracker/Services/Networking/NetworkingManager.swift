@@ -13,8 +13,8 @@ protocol NetworkingServiceProtocol {
     func fetchPopularMovies(page: Int) async throws -> TMDBDiscoveryResponse
     func fetchPopularTVs(page: Int) async throws -> TMDBDiscoveryResponse
     func fetchTrendingAll(window: TrendingWindow, page: Int) async throws -> TMDBTrendingAllResponse
-    func discoverMovies(genreIDs: [Int], page: Int) async throws -> TMDBDiscoveryResponse
-    func discoverTVs(genreIDs: [Int], page: Int) async throws -> TMDBDiscoveryResponse
+    func discoverMovies(genreIDs: [Int], page: Int, watchProviderID: Int?, watchRegion: String) async throws -> TMDBDiscoveryResponse
+    func discoverTVs(genreIDs: [Int], page: Int, watchProviderID: Int?, watchRegion: String) async throws -> TMDBDiscoveryResponse
     func fetchMovieDetails(id: Int) async throws -> TMDBMovieDetailsResponse
     func fetchMovieReleaseDates(id: Int) async throws -> TMDBMovieReleaseDatesResponse
     func fetchSeriesDetails(id: Int) async throws -> TMDBSeriesDetailsResponse
@@ -51,13 +51,33 @@ final class NetworkingManager {
     }
 
     @discardableResult
-    func discoverMovies(genreIDs: [Int], page: Int) async throws -> TMDBDiscoveryResponse {
-        try await service.discoverMovies(genreIDs: genreIDs, page: page)
+    func discoverMovies(
+        genreIDs: [Int],
+        page: Int,
+        watchProviderID: Int? = nil,
+        watchRegion: String = "US"
+    ) async throws -> TMDBDiscoveryResponse {
+        try await service.discoverMovies(
+            genreIDs: genreIDs,
+            page: page,
+            watchProviderID: watchProviderID,
+            watchRegion: watchRegion
+        )
     }
 
     @discardableResult
-    func discoverTVs(genreIDs: [Int], page: Int) async throws -> TMDBDiscoveryResponse {
-        try await service.discoverTVs(genreIDs: genreIDs, page: page)
+    func discoverTVs(
+        genreIDs: [Int],
+        page: Int,
+        watchProviderID: Int? = nil,
+        watchRegion: String = "US"
+    ) async throws -> TMDBDiscoveryResponse {
+        try await service.discoverTVs(
+            genreIDs: genreIDs,
+            page: page,
+            watchProviderID: watchProviderID,
+            watchRegion: watchRegion
+        )
     }
     
     func fetchMovieDetails(id: Int) async throws -> TMDBMovieDetailsResponse {

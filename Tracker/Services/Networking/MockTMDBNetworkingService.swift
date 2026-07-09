@@ -37,11 +37,11 @@ final class MockTMDBNetworkingService: NetworkingServiceProtocol {
         try response(TMDBTrendingAllResponse.example)
     }
 
-    func discoverMovies(genreIDs: [Int], page: Int) async throws -> TMDBDiscoveryResponse {
+    func discoverMovies(genreIDs: [Int], page: Int, watchProviderID: Int?, watchRegion: String) async throws -> TMDBDiscoveryResponse {
         try response(TMDBDiscoveryResponse.example)
     }
 
-    func discoverTVs(genreIDs: [Int], page: Int) async throws -> TMDBDiscoveryResponse {
+    func discoverTVs(genreIDs: [Int], page: Int, watchProviderID: Int?, watchRegion: String) async throws -> TMDBDiscoveryResponse {
         try response(TMDBDiscoveryResponse.example)
     }
     
