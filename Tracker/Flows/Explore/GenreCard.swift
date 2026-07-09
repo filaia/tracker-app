@@ -90,6 +90,36 @@ struct GenreCategoryCard: View {
     }
 }
 
+struct GenreCategoryChip: View {
+    let genre: GenreCategory
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Image(systemName: genre.iconSystemName)
+                .font(.body.weight(.semibold))
+                .foregroundStyle(genre.startColor)
+                .frame(width: 20, height: 20)
+
+            Text(genre.title)
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(.primary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.82)
+        }
+        .padding(.horizontal, 14)
+        .frame(height: 40)
+        .background(
+            Capsule(style: .continuous)
+                .fill(Color(.secondarySystemBackground))
+        )
+        .overlay {
+            Capsule(style: .continuous)
+                .stroke(Color(.separator).opacity(0.55), lineWidth: 1)
+        }
+        .contentShape(Capsule(style: .continuous))
+    }
+}
+
 #Preview("Genre Grid") {
     LazyVGrid(columns: [GridItem(), GridItem()]) {
         ForEach(sampleGenres) { genre in
@@ -97,6 +127,17 @@ struct GenreCategoryCard: View {
         }
     }
     .padding()
+}
+
+#Preview("Genre Chips") {
+    ScrollView(.horizontal) {
+        LazyHGrid(rows: [GridItem(.fixed(48)), GridItem(.fixed(48))], spacing: 12) {
+            ForEach(sampleGenres) { genre in
+                GenreCategoryChip(genre: genre)
+            }
+        }
+        .padding()
+    }
 }
 
 #Preview("Metric") {

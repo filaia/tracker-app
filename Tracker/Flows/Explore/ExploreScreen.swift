@@ -12,12 +12,7 @@ struct ExploreScreen: View {
     @State private var trendingItems: [ExploreItem] = []
     @State private var searchState = ExploreSearchState()
     @State private var query = ""
-    
-    private let genreColumns = [
-        GridItem(.flexible()),
-        GridItem(.flexible())
-    ]
-    
+
     private var genres = GenreCategory.exploreGenres
     
     var body: some View {
@@ -25,8 +20,7 @@ struct ExploreScreen: View {
             if trimmedQuery.isEmpty {
                 ExploreLandingContent(
                     trendingItems: trendingItems,
-                    genres: genres,
-                    genreColumns: genreColumns
+                    genres: genres
                 )
             } else {
                 ExploreSearchScreen(
@@ -66,12 +60,15 @@ struct ExploreScreen: View {
 private struct ExploreLandingContent: View {
     let trendingItems: [ExploreItem]
     let genres: [GenreCategory]
-    let genreColumns: [GridItem]
 
     @State private var isTrendingScreenPresented = false
 
     var body: some View {
-        VStack(alignment: .leading) {
+        VStack(alignment: .leading, spacing: 24) {
+            HeaderView(title: "Genres") {
+                genreChips
+            }
+
             HeaderView(
                 title: "New & Trending",
                 isChevronHidden: false,
@@ -102,21 +99,24 @@ private struct ExploreLandingContent: View {
             .navigationDestination(isPresented: $isTrendingScreenPresented) {
                 TrendingScreen()
             }
-
-            HeaderView(title: "Genres") {
-                LazyVGrid(columns: genreColumns) {
-                    ForEach(genres) { genre in
-                        NavigationLink {
-                            GenreResultsScreen(genre: genre)
-                        } label: {
-                            GenreCategoryCard(genre: genre)
-                        }
-                        .buttonStyle(.plain)
-                    }
-                }
-            }
         }
         .safeAreaPadding()
+    }
+
+    private var genreChips: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            ChipsView {
+                ForEach(genres) { genre in
+                    NavigationLink {
+                        GenreResultsScreen(genre: genre)
+                    } label: {
+                        GenreCategoryChip(genre: genre)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .padding(.vertical, 2)
+        }
     }
 
     @ViewBuilder
@@ -154,6 +154,34 @@ private struct ExploreLandingContent: View {
 
         case .none:
             row
+        }
+    }
+}
+
+private struct ChipsView<Content: View>: View {
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        Group(subviews: content) { collection in
+            let rows = collection.chunked(5)
+
+            VStack(alignment: .leading, spacing: 10) {
+                ForEach(rows.indices, id: \.self) { index in
+                    HStack(spacing: 10) {
+                        ForEach(rows[index]) { subview in
+                            subview
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+private extension SubviewsCollection {
+    func chunked(_ size: Int) -> [[Subview]] {
+        stride(from: 0, to: count, by: size).map { index in
+            Array(self[index..<Swift.min(index + size, count)])
         }
     }
 }
