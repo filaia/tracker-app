@@ -329,6 +329,9 @@ struct SeriesHomeItem: Hashable, Identifiable, Sendable {
     var lastEpisodeMarkedAt: Date?
     var availability: SeriesAvailability
     var nextAvailableEpisode: TrackedEpisodeMetadata?
+    var currentSeasonNumber: Int?
+    var remainingEpisodesInCurrentSeason: Int
+    var remainingSeasonsCount: Int
     var availableEpisodesCount: Int
     var airedEpisodesCount: Int
     var watchedEpisodesCount: Int

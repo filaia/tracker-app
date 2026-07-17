@@ -24,16 +24,8 @@ struct SeriesCard: View {
     }
 
     var body: some View {
-        VStack(spacing: 0) {
-            poster
-            episodeSection
-        }
-        .background(.background)
-        .clipShape(RoundedRectangle(cornerRadius: Constants.cornerRadius))
-        .overlay {
-            RoundedRectangle(cornerRadius: Constants.cornerRadius)
-                .stroke(.gray.opacity(0.25), lineWidth: 1)
-        }
+        poster
+            .clipShape(RoundedRectangle(cornerRadius: Constants.cornerRadius))
     }
 
     private var poster: some View {
@@ -43,13 +35,19 @@ struct SeriesCard: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .aspectRatio(16 / 9, contentMode: .fit)
-            .contentShape(RoundedRectangle(cornerRadius: Constants.cornerRadius))
-            .onTapGesture(perform: openDetails)
 
             overlayContent
                 .padding(.bottom, -8)
                 .bottomGradientOverlay()
         }
+        .overlay(alignment: .topLeading) {
+            if item.remainingSeasonsCount > 0 {
+                SeasonPill("\(item.remainingSeasonsCount) more seasons", icon: "rectangle.stack.fill")
+                    .padding(16)
+            }
+        }
+        .contentShape(Rectangle())
+        .onTapGesture(perform: openDetails)
     }
 
     private var placeholder: some View {
@@ -64,108 +62,59 @@ struct SeriesCard: View {
     }
 
     private var overlayContent: some View {
-        HStack {
-            VStack(alignment: .leading) {
+        HStack(alignment: .bottom, spacing: 12) {
+            VStack(alignment: .leading, spacing: 3) {
                 Text(item.title)
                     .font(.title3.weight(.bold))
                     .foregroundStyle(.white)
                     .lineLimit(1)
 
-                Text(metadataText)
+                Text(seasonProgressText)
                     .font(.subheadline.weight(.medium))
-                    .foregroundStyle(.white.opacity(0.75))
-                    .lineLimit(1)
-
-                Text(progressText)
-                    .font(.caption.weight(.medium))
-                    .foregroundStyle(.white.opacity(0.75))
+                    .foregroundStyle(.white.opacity(0.78))
                     .lineLimit(1)
             }
 
-            Spacer()
+            Spacer(minLength: 6)
+
+            if let episode = item.nextAvailableEpisode {
+                HapticButton {
+                    markEpisodeWatched(episode)
+                } label: {
+                    SelectionCheckmarkView(isSelected: false)
+                }
+                .buttonBorderShape(.circle)
+                .buttonStyle(.glass)
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .contentShape(Rectangle())
-        .onTapGesture(perform: openDetails)
     }
 
-    @ViewBuilder
-    private var episodeSection: some View {
-        if let episode = item.nextAvailableEpisode {
-            VStack(spacing: 0) {
-                episodeRow(episode)
-
-                if let nextAirDate = item.nextAirDate {
-                    Divider()
-                        .padding(.leading, 20)
-
-                    nextAirDateRow(nextAirDate)
-                }
-            }
-            .background(.background)
-        }
+    private var seasonProgressText: String {
+        let season = item.currentSeasonNumber ?? item.nextAvailableEpisode?.seasonNumber ?? 1
+        return "Season \(season) · \(item.remainingEpisodesInCurrentSeason) episodes left"
     }
 
-    private func episodeRow(_ episode: TrackedEpisodeMetadata) -> some View {
-        HStack(spacing: 12) {
-            HStack {
-                HStack {
-                    Text(episode.episodeCode)
-                        .font(.subheadline.weight(.medium))
-                        .foregroundStyle(.secondary)
+}
 
-                    Text(episode.title)
-                        .font(.subheadline.weight(.medium))
-                }
-                .lineLimit(1)
+private struct SeasonPill: View {
+    let text: String
+    let icon: String
 
-                Spacer()
-            }
-            .contentShape(Rectangle())
-            .onTapGesture(perform: openDetails)
-
-            HapticButton {
-                markEpisodeWatched(episode)
-            } label: {
-                SelectionCheckmarkView(isSelected: false)
-            }
-            .buttonBorderShape(.circle)
-            .buttonStyle(.glass)
-        }
-        .padding(.horizontal, 20)
-        .padding(.vertical, 16)
+    init(_ text: String, icon: String) {
+        self.text = text
+        self.icon = icon
     }
 
-    private func nextAirDateRow(_ date: Date) -> some View {
-        HStack {
-            Text("Next episode \(date.formatted(date: .abbreviated, time: .omitted))")
-                .font(.subheadline.weight(.medium))
-                .foregroundStyle(.secondary)
-
-            Spacer()
-        }
-        .padding(.horizontal, 20)
-        .padding(.vertical, 16)
+    var body: some View {
+        Label(text, systemImage: icon)
+            .font(.caption.weight(.bold))
+            .foregroundStyle(.white)
+            .lineLimit(1)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 7)
+            .background(.black.opacity(0.44), in: Capsule())
     }
-
-    private var progressText: String {
-        "\(item.watchedEpisodesCount)/\(item.airedEpisodesCount) aired watched"
-    }
-
-    private var metadataText: String {
-        var components = ["Series"]
-
-        if let year = item.firstAirDate.map({ Calendar.current.component(.year, from: $0) }) {
-            components.append(String(year))
-        }
-
-        if let genre = item.genres.first?.name, !genre.isEmpty {
-            components.append(genre)
-        }
-
-        return components.joined(separator: " • ")
-    }
-
 }
 
 #Preview {
@@ -201,6 +150,9 @@ struct SeriesCard: View {
                 lastEpisodeMarkedAt: nil,
                 availability: .available,
                 nextAvailableEpisode: episode,
+                currentSeasonNumber: 1,
+                remainingEpisodesInCurrentSeason: 3,
+                remainingSeasonsCount: 2,
                 availableEpisodesCount: 3,
                 airedEpisodesCount: 5,
                 watchedEpisodesCount: 2,

@@ -22,6 +22,14 @@ struct SeriesProgressProjector {
         let watchedEpisodesCount = availableEpisodes.filter {
             record.watchedEpisodeIDs.contains($0.id)
         }.count
+        let currentSeasonNumber = unwatchedAvailableEpisodes.first?.seasonNumber
+        let remainingEpisodesInCurrentSeason = unwatchedAvailableEpisodes.filter {
+            $0.seasonNumber == currentSeasonNumber
+        }.count
+        let remainingSeasonsCount = record.seasons.filter {
+            guard let currentSeasonNumber else { return false }
+            return $0.seasonNumber > currentSeasonNumber
+        }.count
         let nextUpcomingEpisode = upcomingEpisode(for: record, now: now)
         let availability = availability(
             record: record,
@@ -41,6 +49,9 @@ struct SeriesProgressProjector {
             lastEpisodeMarkedAt: record.lastEpisodeMarkedAt,
             availability: availability,
             nextAvailableEpisode: unwatchedAvailableEpisodes.first,
+            currentSeasonNumber: currentSeasonNumber,
+            remainingEpisodesInCurrentSeason: remainingEpisodesInCurrentSeason,
+            remainingSeasonsCount: remainingSeasonsCount,
             availableEpisodesCount: unwatchedAvailableEpisodes.count,
             airedEpisodesCount: availableEpisodes.count,
             watchedEpisodesCount: watchedEpisodesCount,
