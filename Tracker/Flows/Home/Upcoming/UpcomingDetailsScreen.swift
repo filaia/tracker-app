@@ -197,7 +197,7 @@ private extension UpcomingDetailsScreen {
 
     func countdownText(for day: Date?, itemCount: Int) -> String {
         guard let day else {
-            return itemCount == 1 ? "Date TBA" : "\(itemCount) releases"
+            return itemCount == 1 ? "TBA" : "\(itemCount) releases"
         }
 
         return daysUntilText(for: day)
@@ -263,7 +263,7 @@ private struct UpcomingDayGroup: Identifiable, Hashable {
 
     var title: String {
         guard let day else {
-            return "Date to be announced"
+            return "Digital release"
         }
 
         return day.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated))

@@ -74,7 +74,13 @@ struct HomeTrackingSelector {
             return false
         }
 
-        return availability(for: record.snapshot, now: now).releaseDate != nil
+        if availability(for: record.snapshot, now: now).releaseDate != nil {
+            return true
+        }
+
+        return MovieAvailabilityPreference.current == .digital
+            && record.snapshot.releaseDate != nil
+            && record.snapshot.digitalReleaseDate == nil
     }
 
     private func isUpcomingMovieOrderedChronologically(

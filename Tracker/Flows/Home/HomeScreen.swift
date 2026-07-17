@@ -269,7 +269,9 @@ private extension HomeScreen {
 
     func badge(for date: Date?) -> String? {
         guard let date else {
-            return "Upcoming"
+            return MovieAvailabilityPreference.current == .digital
+                ? "Digital release TBA"
+                : "Upcoming"
         }
 
         let days = Calendar.current.dateComponents(

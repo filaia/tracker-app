@@ -53,7 +53,7 @@ struct MovieAvailabilityPolicy {
         case .theatrical:
             theatricalReleaseDate
         case .digital:
-            digitalReleaseDate ?? theatricalReleaseDate
+            digitalReleaseDate
         }
     }
 
