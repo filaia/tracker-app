@@ -61,7 +61,7 @@ enum ProfileDestination: Hashable {
 
 struct ProfileMediaListScreen: View {
     @Environment(SQLiteTrackingRepository.self) private var tracking
-    @State private var selectedKind: ExploreMediaKind = .movies
+    @State private var mediaFilter: TrackedMediaFilter = .all
     @State private var selectedMedia: TrackedMediaID?
 
     let destination: ProfileDestination
@@ -70,41 +70,23 @@ struct ProfileMediaListScreen: View {
 
     var body: some View {
         let snapshot = tracking.profileSnapshot()
-        let kinds = supportedKinds(in: snapshot)
-        let kind = effectiveKind(supportedKinds: kinds)
-        let mediaItems = items(kind: kind, snapshot: snapshot)
+        let mediaItems = items(filter: activeMediaFilter, snapshot: snapshot)
 
         Group {
-            if kinds.isEmpty {
-                emptyState(kind: kind)
+            if mediaItems.isEmpty {
+                emptyState(filter: activeMediaFilter)
             } else {
                 ScrollView {
-                    VStack(spacing: 16) {
-                        if kinds.count > 1 {
-                            Picker("Media Type", selection: $selectedKind) {
-                                ForEach(kinds) { kind in
-                                    Text(kind.title).tag(kind)
-                                }
-                            }
-                            .pickerStyle(.segmented)
-                        }
-
-                        if mediaItems.isEmpty {
-                            emptyState(kind: kind)
-                                .padding(.top, 80)
-                        } else {
-                            LazyVStack(spacing: 20) {
-                                ForEach(mediaItems) { item in
-                                    MediaListCard(
-                                        imageURL: item.imageURL,
-                                        title: item.title,
-                                        metadata: item.metadata,
-                                        badge: nil,
-                                        placeholderSystemImage: item.mediaID.kind == .movie ? "film" : "sparkles.tv"
-                                    ) {
-                                        selectedMedia = item.mediaID
-                                    }
-                                }
+                    LazyVStack(spacing: 20) {
+                        ForEach(mediaItems) { item in
+                            MediaListCard(
+                                imageURL: item.imageURL,
+                                title: item.title,
+                                metadata: item.metadata,
+                                badge: nil,
+                                placeholderSystemImage: item.mediaID.kind == .movie ? "film" : "sparkles.tv"
+                            ) {
+                                selectedMedia = item.mediaID
                             }
                         }
                     }
@@ -114,6 +96,13 @@ struct ProfileMediaListScreen: View {
         }
         .navigationTitle(destination.title)
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            if destination.supportsMediaFilter {
+                ToolbarItem(placement: .topBarTrailing) {
+                    TrackedMediaFilterMenu(selection: $mediaFilter)
+                }
+            }
+        }
         .navigationDestination(item: $selectedMedia) { mediaID in
             switch mediaID.kind {
             case .movie:
@@ -126,50 +115,23 @@ struct ProfileMediaListScreen: View {
 }
 
 private extension ProfileMediaListScreen {
-    func items(kind: ExploreMediaKind, snapshot: ProfileTrackingSnapshot) -> [ProfileMediaItem] {
-        switch kind {
-        case .movies:
-            destination.movies(in: snapshot)
-                .map(movieItem)
-                .sorted {
-                    $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending
-                }
+    var activeMediaFilter: TrackedMediaFilter {
+        destination.supportsMediaFilter ? mediaFilter : .series
+    }
 
-        case .tv:
-            destination.series(in: snapshot)
-                .map(seriesItem)
-                .sorted {
-                    $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending
-                }
+    func items(filter: TrackedMediaFilter, snapshot: ProfileTrackingSnapshot) -> [ProfileMediaItem] {
+        let movies = filter.matches(.movie) ? destination.movies(in: snapshot).map(movieItem) : []
+        let series = filter.matches(.series) ? destination.series(in: snapshot).map(seriesItem) : []
+
+        return (movies + series).sorted {
+            $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending
         }
     }
 
-    func supportedKinds(in snapshot: ProfileTrackingSnapshot) -> [ExploreMediaKind] {
-        var kinds: [ExploreMediaKind] = []
-
-        if destination.movies(in: snapshot).isEmpty == false {
-            kinds.append(.movies)
-        }
-
-        if destination.series(in: snapshot).isEmpty == false {
-            kinds.append(.tv)
-        }
-
-        return kinds
-    }
-
-    func effectiveKind(supportedKinds: [ExploreMediaKind]) -> ExploreMediaKind {
-        if supportedKinds.contains(selectedKind) {
-            return selectedKind
-        }
-
-        return supportedKinds.first ?? selectedKind
-    }
-
-    func emptyState(kind: ExploreMediaKind) -> some View {
+    func emptyState(filter: TrackedMediaFilter) -> some View {
         ContentUnavailableView(
-            destination.emptyStateTitle(kind: kind),
-            systemImage: destination.emptyStateSystemImage(kind: kind)
+            destination.emptyStateTitle(filter: filter),
+            systemImage: destination.emptyStateSystemImage(filter: filter)
         )
     }
 
@@ -214,32 +176,47 @@ private extension ProfileMediaListScreen {
 }
 
 private extension ProfileDestination {
-    func emptyStateTitle(kind: ExploreMediaKind) -> String {
+    var supportsMediaFilter: Bool {
+        switch self {
+        case .following, .watched, .dropped:
+            true
+        case .watching, .paused:
+            false
+        }
+    }
+
+    func emptyStateTitle(filter: TrackedMediaFilter) -> String {
         switch self {
         case .following:
-            switch kind {
+            switch filter {
+            case .all: "No followed titles"
             case .movies: "No followed movies"
-            case .tv: "No followed TV"
+            case .series: "No followed series"
             }
         case .watching:
             "Nothing currently watching"
         case .paused:
             "No paused TV"
         case .watched:
-            switch kind {
+            switch filter {
+            case .all: "No watched titles"
             case .movies: "No watched movies"
-            case .tv: "No watched TV"
+            case .series: "No watched series"
             }
         case .dropped:
-            "No dropped TV"
+            switch filter {
+            case .all: "No dropped titles"
+            case .movies: "No dropped movies"
+            case .series: "No dropped series"
+            }
         }
     }
 
-    func emptyStateSystemImage(kind: ExploreMediaKind) -> String {
-        switch kind {
+    func emptyStateSystemImage(filter: TrackedMediaFilter) -> String {
+        switch filter {
         case .movies:
             "film"
-        case .tv:
+        case .all, .series:
             "sparkles.tv"
         }
     }

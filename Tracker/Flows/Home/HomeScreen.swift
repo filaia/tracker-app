@@ -7,6 +7,56 @@
 
 import SwiftUI
 
+enum TrackedMediaFilter: CaseIterable, Hashable, Identifiable {
+    case all
+    case movies
+    case series
+
+    var id: Self { self }
+
+    var title: String {
+        switch self {
+        case .all: "All"
+        case .movies: "Movies"
+        case .series: "Series"
+        }
+    }
+
+    func matches(_ kind: TrackedMediaKind) -> Bool {
+        switch (self, kind) {
+        case (.all, _), (.movies, .movie), (.series, .series):
+            true
+        case (.movies, .series), (.series, .movie):
+            false
+        }
+    }
+}
+
+struct TrackedMediaFilterMenu: View {
+    @Binding var selection: TrackedMediaFilter
+
+    var body: some View {
+        Menu {
+            ForEach(TrackedMediaFilter.allCases) { filter in
+                Button {
+                    selection = filter
+                } label: {
+                    if selection == filter {
+                        Label(filter.title, systemImage: "checkmark")
+                    } else {
+                        Text(filter.title)
+                    }
+                }
+            }
+        } label: {
+            Image(systemName: selection == .all
+                ? "line.3.horizontal.decrease.circle"
+                : "line.3.horizontal.decrease.circle.fill")
+            .accessibilityLabel("Media filter: \(selection.title)")
+        }
+    }
+}
+
 struct HomeScreen: View {
     @Environment(NetworkingManager.self) private var networking
     @Environment(SQLiteTrackingRepository.self) private var tracking
@@ -16,12 +66,15 @@ struct HomeScreen: View {
     @State private var selectedMovie: SelectedMovie?
     @State private var selectedSeries: SelectedSeries?
     @State private var isUpcomingDetailsPresented = false
+    @State private var mediaFilter: TrackedMediaFilter = .all
 
     private let imageURLBuilder = TMDBImageURLBuilder()
 
     var body: some View {
         let _ = movieAvailabilityPreference
         let snapshot = tracking.homeSnapshot()
+        let upcomingItems = upcomingItems(snapshot)
+        let availableItems = availableItems(snapshot)
 
         Group {
             if cloudRestoreCoordinator.isRestoring {
@@ -39,10 +92,18 @@ struct HomeScreen: View {
                 )
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .safeAreaPadding()
+            } else if upcomingItems.isEmpty && availableItems.isEmpty {
+                ContentUnavailableView(
+                    emptyStateTitle,
+                    systemImage: emptyStateSystemImage,
+                    description: Text(emptyStateDescription)
+                )
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .safeAreaPadding()
             } else {
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 32) {
-                        if !snapshot.upcomingMovies.isEmpty || !snapshot.upcomingSeries.isEmpty {
+                        if !upcomingItems.isEmpty {
                             HeaderView(
                                 title: "Upcoming",
                                 isChevronHidden: false,
@@ -50,12 +111,14 @@ struct HomeScreen: View {
                                     isUpcomingDetailsPresented = true
                                 }
                             ) {
-                                upcomingContent(snapshot)
+                                upcomingContent(upcomingItems)
                             }
                         }
 
-                        HeaderView(title: "Available") {
-                            availableContent(snapshot)
+                        if !availableItems.isEmpty {
+                            HeaderView(title: "Available") {
+                                availableContent(availableItems)
+                            }
                         }
                     }
                     .safeAreaPadding()
@@ -70,7 +133,14 @@ struct HomeScreen: View {
             SeriesDetailsScreen(seriesId: series.id)
         }
         .navigationDestination(isPresented: $isUpcomingDetailsPresented) {
-            UpcomingDetailsScreen(snapshot: snapshot)
+            UpcomingDetailsScreen(snapshot: snapshot, mediaFilter: mediaFilter)
+        }
+        .navigationTitle("Home")
+        .toolbarTitleDisplayMode(.inlineLarge)
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                TrackedMediaFilterMenu(selection: $mediaFilter)
+            }
         }
         .task(id: cloudRestoreCoordinator.isRestoring) {
             guard !cloudRestoreCoordinator.isRestoring else {
@@ -87,11 +157,31 @@ struct HomeScreen: View {
 }
 
 private extension HomeScreen {
+    var isWaitingForDigitalReleaseDate: Bool {
+        mediaFilter == .movies && MovieAvailabilityPreference.current == .digital
+    }
+
+    var emptyStateTitle: String {
+        isWaitingForDigitalReleaseDate
+            ? "No digital release date yet"
+            : "No \(mediaFilter.title.lowercased()) to show"
+    }
+
+    var emptyStateDescription: String {
+        isWaitingForDigitalReleaseDate
+            ? "Movies will appear here when their digital release date is announced."
+            : "Try a different media type to see your tracked titles."
+    }
+
+    var emptyStateSystemImage: String {
+        mediaFilter == .movies ? "film" : "sparkles.tv"
+    }
+
     @ViewBuilder
-    func upcomingContent(_ snapshot: HomeTrackingSnapshot) -> some View {
+    func upcomingContent(_ items: [UpcomingHomeItem]) -> some View {
         ScrollView(.horizontal, showsIndicators: false) {
             LazyHStack {
-                ForEach(upcomingItems(snapshot)) { item in
+                ForEach(items) { item in
                     upcomingCard(item)
                 }
             }
@@ -127,7 +217,9 @@ private extension HomeScreen {
             )
         }
 
-        return (movies + series).sorted(by: isUpcomingItemOrderedChronologically)
+        return (movies + series)
+            .filter { mediaFilter.matches($0.mediaID.kind) }
+            .sorted(by: isUpcomingItemOrderedChronologically)
     }
 
     func isUpcomingItemOrderedChronologically(_ lhs: UpcomingHomeItem, _ rhs: UpcomingHomeItem) -> Bool {
@@ -155,23 +247,11 @@ private extension HomeScreen {
     }
 
     @ViewBuilder
-    func availableContent(_ snapshot: HomeTrackingSnapshot) -> some View {
-        let items = availableItems(snapshot)
-
-        if items.isEmpty {
-            ContentUnavailableView(
-                "Nothing available",
-                systemImage: "checkmark.circle",
-                description: Text("Upcoming releases will move here when they are ready to watch.")
-            )
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 12)
-        } else {
-            LazyVStack(spacing: 20) {
-                ForEach(items) { item in
-                    availableCard(item)
-                        .transition(.opacity)
-                }
+    func availableContent(_ items: [AvailableHomeItem]) -> some View {
+        LazyVStack(spacing: 20) {
+            ForEach(items) { item in
+                availableCard(item)
+                    .transition(.opacity)
             }
         }
     }
@@ -213,7 +293,9 @@ private extension HomeScreen {
     func availableItems(_ snapshot: HomeTrackingSnapshot) -> [AvailableHomeItem] {
         let movies = snapshot.availableMovies.map(AvailableHomeItem.movie)
         let series = snapshot.availableSeries.map(AvailableHomeItem.series)
-        return (movies + series).sorted(by: isAvailableItemOrdered)
+        return (movies + series)
+            .filter { mediaFilter.matches($0.mediaID.kind) }
+            .sorted(by: isAvailableItemOrdered)
     }
 
     func isAvailableItemOrdered(_ lhs: AvailableHomeItem, _ rhs: AvailableHomeItem) -> Bool {
@@ -325,6 +407,15 @@ private enum AvailableHomeItem: Identifiable {
             movie.id.id
         case .series(let series):
             series.id.id
+        }
+    }
+
+    var mediaID: TrackedMediaID {
+        switch self {
+        case .movie(let movie):
+            movie.id
+        case .series(let series):
+            series.id
         }
     }
 

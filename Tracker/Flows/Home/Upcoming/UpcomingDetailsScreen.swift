@@ -12,39 +12,60 @@ struct UpcomingDetailsScreen: View {
 
     let snapshot: HomeTrackingSnapshot
 
+    @State private var mediaFilter: TrackedMediaFilter
     @State private var selectedMovie: UpcomingSelectedMovie?
     @State private var selectedSeries: UpcomingSelectedSeries?
 
     private let imageURLBuilder = TMDBImageURLBuilder()
     private let calendar = Calendar.current
 
-    var body: some View {
-        ScrollView {
-            LazyVStack(alignment: .leading, spacing: 28) {
-                ForEach(upcomingGroups) { group in
-                    VStack(alignment: .leading, spacing: 12) {
-                        UpcomingDaySectionHeader(group: group)
+    init(snapshot: HomeTrackingSnapshot, mediaFilter: TrackedMediaFilter = .all) {
+        self.snapshot = snapshot
+        _mediaFilter = State(initialValue: mediaFilter)
+    }
 
-                        LazyVStack(spacing: 16) {
-                            ForEach(group.items) { item in
-                                MediaListCard(
-                                    imageURL: item.imageURL,
-                                    title: item.title,
-                                    metadata: item.metadata,
-                                    badge: nil,
-                                    placeholderSystemImage: item.mediaID.kind == .movie ? "film" : "sparkles.tv"
-                                ) {
-                                    openDetails(for: item)
+    var body: some View {
+        Group {
+            if upcomingGroups.isEmpty {
+                ContentUnavailableView(
+                    emptyStateTitle,
+                    systemImage: emptyStateSystemImage,
+                    description: Text(emptyStateDescription)
+                )
+            } else {
+                ScrollView {
+                    LazyVStack(alignment: .leading, spacing: 28) {
+                        ForEach(upcomingGroups) { group in
+                            VStack(alignment: .leading, spacing: 12) {
+                                UpcomingDaySectionHeader(group: group)
+
+                                LazyVStack(spacing: 16) {
+                                    ForEach(group.items) { item in
+                                        MediaListCard(
+                                            imageURL: item.imageURL,
+                                            title: item.title,
+                                            metadata: item.metadata,
+                                            badge: nil,
+                                            placeholderSystemImage: item.mediaID.kind == .movie ? "film" : "sparkles.tv"
+                                        ) {
+                                            openDetails(for: item)
+                                        }
+                                    }
                                 }
                             }
                         }
                     }
+                    .safeAreaPadding()
                 }
             }
-            .safeAreaPadding()
         }
         .navigationTitle("Upcoming")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                TrackedMediaFilterMenu(selection: $mediaFilter)
+            }
+        }
         .navigationDestination(item: $selectedMovie) { movie in
             MovieDetailsScreen(movieId: movie.id)
         }
@@ -55,6 +76,26 @@ struct UpcomingDetailsScreen: View {
 }
 
 private extension UpcomingDetailsScreen {
+    var isWaitingForDigitalReleaseDate: Bool {
+        mediaFilter == .movies && MovieAvailabilityPreference.current == .digital
+    }
+
+    var emptyStateTitle: String {
+        isWaitingForDigitalReleaseDate
+            ? "No digital release date yet"
+            : "No \(mediaFilter.title.lowercased()) upcoming"
+    }
+
+    var emptyStateDescription: String {
+        isWaitingForDigitalReleaseDate
+            ? "Movies will appear here when their digital release date is announced."
+            : "Try a different media type to see upcoming releases."
+    }
+
+    var emptyStateSystemImage: String {
+        mediaFilter == .movies ? "film" : "sparkles.tv"
+    }
+
     var upcomingGroups: [UpcomingDayGroup] {
         Dictionary(grouping: upcomingItems, by: \.day)
             .map { day, items in
@@ -68,7 +109,9 @@ private extension UpcomingDetailsScreen {
     }
 
     var upcomingItems: [UpcomingDetailItem] {
-        (movieItems + seriesEpisodeItems).sorted(by: isUpcomingItemOrdered)
+        (movieItems + seriesEpisodeItems)
+            .filter { mediaFilter.matches($0.mediaID.kind) }
+            .sorted(by: isUpcomingItemOrdered)
     }
 
     var movieItems: [UpcomingDetailItem] {
@@ -195,9 +238,9 @@ private extension UpcomingDetailsScreen {
         }
     }
 
-    func countdownText(for day: Date?, itemCount: Int) -> String {
+    func countdownText(for day: Date?, itemCount _: Int) -> String {
         guard let day else {
-            return itemCount == 1 ? "TBA" : "\(itemCount) releases"
+            return "TBA"
         }
 
         return daysUntilText(for: day)
