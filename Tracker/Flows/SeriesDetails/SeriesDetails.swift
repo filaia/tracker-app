@@ -219,21 +219,35 @@ private extension SeriesDetailsMapper {
         }
     }
 
+    func statusText(for status: String?) -> String? {
+        guard let status = status.nonEmptyValue else {
+            return nil
+        }
+
+        return status.caseInsensitiveCompare("Returning Series") == .orderedSame
+            ? "Returning"
+            : status
+    }
+
     func firstAirDateText(for date: Date?) -> String? {
         date?.formatted(date: .abbreviated, time: .omitted)
     }
 
     func detailsItems(from response: TMDBSeriesDetailsResponse) -> [DetailItem] {
-        [
-            ("Vote", voteAverageText(for: response.voteAverage)),
+        let values: [(title: String, value: String?)] = [
+            ("Rating", voteAverageText(for: response.voteAverage)),
+            ("Status", statusText(for: response.status)),
+            ("First Aired", firstAirDateText(for: dateParser.date(from: response.firstAirDate))),
+            episodeDetail(for: response),
             ("Country", country(for: response)),
             ("Seasons", countText(for: response.numberOfSeasons)),
             ("Episodes", countText(for: response.numberOfEpisodes)),
             ("Network", response.networks?.first?.name)
         ]
-        .compactMap { title, value in
-            guard let value else { return nil }
-            return DetailItem(title: title, value: value)
+
+        return values.compactMap { item in
+            guard let value = item.value else { return nil }
+            return DetailItem(title: item.title, value: value)
         }
     }
 
@@ -274,8 +288,47 @@ private extension SeriesDetailsMapper {
     }
 
     func country(for response: TMDBSeriesDetailsResponse) -> String? {
-        response.productionCountries?.first?.name.nonEmptyValue
-            ?? response.originCountry?.first.nonEmptyValue
+        let countryCodes = response.productionCountries?
+            .compactMap(\.iso31661)
+            .filter { !$0.isEmpty }
+            ?? response.originCountry ?? []
+
+        let countries = countryCodes.prefix(2).map(countryName(for:))
+        return countries.isEmpty ? nil : countries.joined(separator: " · ")
+    }
+
+    func countryName(for code: String) -> String {
+        switch code {
+        case "US": "USA"
+        case "GB": "UK"
+        default: code
+        }
+    }
+
+    func episodeDetail(for response: TMDBSeriesDetailsResponse) -> (title: String, value: String?) {
+        let firstAirDate = dateParser.date(from: response.firstAirDate)
+
+        if let nextEpisode = response.nextEpisodeToAir,
+           let value = firstAirDateText(for: dateParser.date(from: nextEpisode.airDate)),
+           !isEpisode(nextEpisode, onSameDayAs: firstAirDate) {
+            return ("Next Episode", value)
+        }
+
+        if ["ended", "canceled", "cancelled"].contains(response.status?.lowercased()),
+           let lastEpisode = response.lastEpisodeToAir,
+           let value = firstAirDateText(for: dateParser.date(from: lastEpisode.airDate)) {
+            return ("Final Episode", value)
+        }
+
+        return ("", nil)
+    }
+
+    func isEpisode(_ episode: TMDBLastEpisodeToAirResponse, onSameDayAs date: Date?) -> Bool {
+        guard let episodeDate = dateParser.date(from: episode.airDate), let date else {
+            return false
+        }
+
+        return Calendar.current.isDate(episodeDate, inSameDayAs: date)
     }
 
     func genres(from response: TMDBSeriesDetailsResponse) -> [TrackedGenreMetadata] {

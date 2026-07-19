@@ -64,15 +64,14 @@ struct MovieDetailsScreen: View {
                         VStack(alignment: .leading) {
                             Text(overview)
                                 .textSelection(.enabled)
-                                .font(.body)
+                                .font(.callout)
+                                .lineSpacing(2)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .safeAreaPadding()
                     }
                     
-                    Divider()
-                    
-                    EntityDetailsSectionListStyle(items: movie.detailsItems)
+                    MovieDetailsMetadataView(sections: movie.detailsSections)
                     
                     if !movie.cast.isEmpty {
                         HeaderView(title: "Cast") {
@@ -147,6 +146,77 @@ struct MovieDetailsScreen: View {
     }
 }
 
+private struct MovieDetailsMetadataView: View {
+    let sections: [DetailSection]
+
+    private let metricTitles = [
+        "Rating",
+        "Status",
+        "Digital Release",
+        "Theatrical Release",
+        "Country",
+        "Budget",
+        "Revenue",
+        "Production"
+    ]
+
+    private var metrics: [DetailItem] {
+        let items = sections.flatMap(\.items)
+        let ordered = metricTitles.compactMap { title in
+            items.first { $0.title == title }
+        }
+        let remaining = items.filter { !metricTitles.contains($0.title) }
+        return ordered + remaining
+    }
+
+    var body: some View {
+        if !metrics.isEmpty {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(alignment: .top, spacing: 28) {
+                    ForEach(metrics) { item in
+                        metric(item)
+                    }
+                }
+            }
+            .scrollClipDisabled()
+            .safeAreaPadding(.horizontal)
+            .padding(.vertical, 16)
+            .overlay(alignment: .top) {
+                Divider()
+            }
+            .overlay(alignment: .bottom) {
+                Divider()
+            }
+            .overlay(alignment: .trailing) {
+                LinearGradient(
+                    colors: [.clear, Color(uiColor: .systemBackground)],
+                    startPoint: .leading,
+                    endPoint: .trailing
+                )
+                .frame(width: 28)
+                .allowsHitTesting(false)
+            }
+        }
+    }
+
+    private func metric(_ item: DetailItem) -> some View {
+        VStack(spacing: 6) {
+            Text(item.title.uppercased())
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.secondary)
+                .lineLimit(2)
+                .multilineTextAlignment(.center)
+
+            Text(item.value)
+                .font(.title2.weight(.semibold))
+                .foregroundStyle(.primary)
+                .lineLimit(1)
+        }
+        .fixedSize(horizontal: true, vertical: false)
+        .accessibilityElement(children: .combine)
+    }
+}
+
 private extension MovieDetailsScreen {
     var isUnfollowConfirmationPresented: Binding<Bool> {
         Binding {
@@ -176,12 +246,21 @@ private extension MovieDetailsScreen {
             heroMetadata: "May 31, 2026 • Action • 120 min",
             headerImageURL: nil,
             trailerURL: nil,
-            detailsItems: [
-                DetailItem(title: "Vote", value: "8.0"),
-                DetailItem(title: "Country", value: "United States"),
-                DetailItem(title: "Digital Release", value: "Jun 6, 2000"),
-                DetailItem(title: "Budget", value: "$100,000,000"),
-                DetailItem(title: "Revenue", value: "$300,000,000")
+            detailsSections: [
+                DetailSection(items: [DetailItem(title: "Rating", value: "8.0")]),
+                DetailSection(title: "Details", items: [
+                    DetailItem(title: "Status", value: "Released"),
+                    DetailItem(title: "Country", value: "United States"),
+                    DetailItem(title: "Theatrical Release", value: "May 31, 2026"),
+                    DetailItem(title: "Digital Release", value: "Jun 6, 2026")
+                ]),
+                DetailSection(title: "Box Office", items: [
+                    DetailItem(title: "Budget", value: "$100M"),
+                    DetailItem(title: "Revenue", value: "$300M")
+                ]),
+                DetailSection(title: "Production", items: [
+                    DetailItem(title: "Production", value: "Studio Name")
+                ])
             ],
             cast: [],
             crew: [],

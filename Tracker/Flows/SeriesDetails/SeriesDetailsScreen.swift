@@ -70,15 +70,14 @@ struct SeriesDetailsScreen: View {
                         VStack(alignment: .leading) {
                             Text(overview)
                                 .textSelection(.enabled)
-                                .font(.body)
+                                .font(.callout)
+                                .lineSpacing(2)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .safeAreaPadding()
                     }
 
-                    Divider()
-
-                    EntityDetailsSectionListStyle(items: series.detailsItems)
+                    SeriesDetailsMetadataView(items: series.detailsItems)
 
                     if !series.seasons.isEmpty {
                         HeaderView(title: "Seasons") {
@@ -184,6 +183,77 @@ struct SeriesDetailsScreen: View {
     }
 }
 
+private struct SeriesDetailsMetadataView: View {
+    let items: [DetailItem]
+
+    private let metricTitles = [
+        "Rating",
+        "Status",
+        "First Aired",
+        "Next Episode",
+        "Final Episode",
+        "Country",
+        "Seasons",
+        "Episodes",
+        "Network"
+    ]
+
+    private var metrics: [DetailItem] {
+        let ordered = metricTitles.compactMap { title in
+            items.first { $0.title == title }
+        }
+        let remaining = items.filter { !metricTitles.contains($0.title) }
+        return ordered + remaining
+    }
+
+    var body: some View {
+        if !metrics.isEmpty {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(alignment: .top, spacing: 28) {
+                    ForEach(metrics) { item in
+                        metric(item)
+                    }
+                }
+            }
+            .scrollClipDisabled()
+            .safeAreaPadding(.horizontal)
+            .padding(.vertical, 16)
+            .overlay(alignment: .top) {
+                Divider()
+            }
+            .overlay(alignment: .bottom) {
+                Divider()
+            }
+            .overlay(alignment: .trailing) {
+                LinearGradient(
+                    colors: [.clear, Color(uiColor: .systemBackground)],
+                    startPoint: .leading,
+                    endPoint: .trailing
+                )
+                .frame(width: 28)
+                .allowsHitTesting(false)
+            }
+        }
+    }
+
+    private func metric(_ item: DetailItem) -> some View {
+        VStack(spacing: 6) {
+            Text(item.title.uppercased())
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.secondary)
+                .lineLimit(2)
+                .multilineTextAlignment(.center)
+
+            Text(item.value)
+                .font(.title2.weight(.semibold))
+                .foregroundStyle(.primary)
+                .lineLimit(1)
+        }
+        .fixedSize(horizontal: true, vertical: false)
+        .accessibilityElement(children: .combine)
+    }
+}
+
 private enum SeriesStatusChange {
     case paused(TrackedMediaID)
     case dropped(TrackedMediaID)
@@ -246,10 +316,13 @@ private extension SeriesDetailsScreen {
             headerImageURL: nil,
             trailerURL: nil,
             detailsItems: [
-                DetailItem(title: "Vote", value: "8.0"),
-                DetailItem(title: "Country", value: "United States"),
+                DetailItem(title: "Rating", value: "8.0"),
+                DetailItem(title: "Status", value: "Ended"),
+                DetailItem(title: "First Aired", value: "Jan 20, 2008"),
+                DetailItem(title: "Country", value: "USA"),
                 DetailItem(title: "Seasons", value: "3"),
-                DetailItem(title: "Episodes", value: "24")
+                DetailItem(title: "Episodes", value: "24"),
+                DetailItem(title: "Network", value: "Network")
             ],
             cast: [],
             crew: [],

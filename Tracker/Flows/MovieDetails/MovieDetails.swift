@@ -24,7 +24,7 @@ struct MovieDetails {
     let heroMetadata: String
     let headerImageURL: URL?
     let trailerURL: URL?
-    let detailsItems: [DetailItem]
+    let detailsSections: [DetailSection]
     let cast: [MoviePersonCredit]
     let crew: [MoviePersonCredit]
     let recommendedMovies: [MovieRecommendation]
@@ -89,7 +89,7 @@ struct MovieDetailsMapper {
                 width: .backdrop
             ),
             trailerURL: response.videos?.preferredTrailerURL,
-            detailsItems: detailsItems(from: response, digitalReleaseDate: digitalReleaseDate),
+            detailsSections: detailsSections(from: response, digitalReleaseDate: digitalReleaseDate),
             cast: cast(from: response),
             crew: crew(from: response),
             recommendedMovies: recommendedMovies(from: response)
@@ -102,20 +102,40 @@ private extension MovieDetailsMapper {
         response.title ?? response.originalTitle ?? "Untitled"
     }
 
-    func detailsItems(from response: TMDBMovieDetailsResponse, digitalReleaseDate: Date?) -> [DetailItem] {
+    func detailsSections(from response: TMDBMovieDetailsResponse, digitalReleaseDate: Date?) -> [DetailSection] {
         let releaseDate = TMDBDateParser().date(from: response.releaseDate)
-        let items: [(title: String, value: String?)] = [
-            ("Vote", voteAverageText(for: response.voteAverage)),
+        let rating = voteAverageText(for: response.voteAverage).map {
+            [DetailItem(title: "Rating", value: $0)]
+        } ?? []
+        let detailValues: [(title: String, value: String?)] = [
+            ("Status", response.status.nonEmptyValue),
             ("Country", country(for: response)),
+            ("Theatrical Release", releaseDateText(for: releaseDate)),
             ("Digital Release", distinctDigitalReleaseDateText(digitalReleaseDate, releaseDate: releaseDate)),
-            ("Budget", moneyFormatter.string(for: response.budget)),
-            ("Revenue", moneyFormatter.string(for: response.revenue))
         ]
-
-        return items.compactMap { title, value in
-            guard let value else { return nil }
-            return DetailItem(title: title, value: value)
+        let details = detailValues.compactMap { item -> DetailItem? in
+            guard let value = item.value else { return nil }
+            return DetailItem(title: item.title, value: value)
         }
+        let boxOfficeValues: [(title: String, value: String?)] = [
+            ("Budget", moneyFormatter.abbreviatedString(for: response.budget)),
+            ("Revenue", moneyFormatter.abbreviatedString(for: response.revenue))
+        ]
+        let boxOffice = boxOfficeValues.compactMap { item -> DetailItem? in
+            guard let value = item.value else { return nil }
+            return DetailItem(title: item.title, value: value)
+        }
+        let production = response.productionCompanies?.first.flatMap { company -> [DetailItem]? in
+            guard !company.name.isEmpty else { return nil }
+            return [DetailItem(title: "Production", value: company.name)]
+        } ?? []
+
+        return [
+            DetailSection(items: rating),
+            DetailSection(title: "Details", items: details),
+            DetailSection(title: "Box Office", items: boxOffice),
+            DetailSection(title: "Production", items: production)
+        ]
     }
 
     func heroMetadata(from response: TMDBMovieDetailsResponse) -> String {
@@ -185,8 +205,10 @@ private extension MovieDetailsMapper {
     }
 
     func country(for response: TMDBMovieDetailsResponse) -> String? {
-        response.productionCountries?.first?.name.nonEmptyValue
+        let countryCode = response.productionCountries?.first?.iso31661.nonEmptyValue
             ?? response.originCountry?.first.nonEmptyValue
+
+        return countryCode == "US" ? "USA" : countryCode
     }
 
     func genres(from response: TMDBMovieDetailsResponse) -> [TrackedGenreMetadata] {
